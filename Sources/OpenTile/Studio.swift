@@ -155,7 +155,7 @@ struct Studio: View {
   var timeline: some View {
     ScrollView {
       if controller.undoStack.isEmpty { Text("Arrange a window to start your history.") }
-      ForEach(controller.undoStack.indices.reversed().map { $0 }, id: \.self) { i in
+      ForEach(Array(controller.undoStack.indices.reversed()), id: \.self) { i in
         let group = controller.undoStack[i]
         HStack {
           Canvas { ctx, size in

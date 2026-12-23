@@ -135,6 +135,7 @@ extension Controller {
   func choose(
     _ tile: Tile, _ screen: NSScreen, _ window: Window, _ original: CGRect, shortcut: Bool
   ) {
+    assistTask?.cancel()
     let now = ProcessInfo.processInfo.systemUptime
     let cycle = shortcut && prefs.bool(forKey: "cycling")
     if cycle, let last = lastCycle, last.0 == tile, CFEqual(window.element, last.1.element),

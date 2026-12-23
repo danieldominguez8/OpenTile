@@ -4,13 +4,20 @@
 
 Free MIT-licensed menu bar window manager for macOS 13+. No account or analytics. Window management works offline. Optional Sparkle update checks use GitHub.
 
-[Download the Mac app](https://github.com/danieldominguez8/OpenTile/releases) · [Privacy and distribution](docs/distribution.md) · [Roadmap](https://github.com/danieldominguez8/OpenTile/milestones)
+[Download OpenTile 1.0 for Mac](https://github.com/danieldominguez8/OpenTile/releases/download/v1.0.0/OpenTile-1.0.0.dmg) · [Website](https://danieldominguez8.github.io/OpenTile/) · [Privacy and distribution](docs/distribution.md) · [Roadmap](https://github.com/danieldominguez8/OpenTile/milestones)
 
 Open the notarized DMG, drag OpenTile to Applications and launch it. Use Getting started in the menu to review Accessibility permission. If upgrading from a development build, quit the old copy first. Renew window control access in System Settings if needed.
 
 Focus a window and press **Control–Option–Space**. Hover over a tile to preview its location, then click to arrange the window. Press Escape to cancel.
 
 <img src="docs/layouts.png" width="560" alt="OpenTile layout picker with halves, corners and rows">
+
+## Install with Homebrew
+
+```sh
+brew tap danieldominguez8/opentile https://github.com/danieldominguez8/OpenTile.git
+brew install --cask danieldominguez8/opentile/opentile
+```
 
 ## Studio
 

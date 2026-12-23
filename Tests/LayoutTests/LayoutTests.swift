@@ -129,3 +129,25 @@ extension LayoutTests {
     XCTAssertEqual(r.reduce(CGRect.null) { $0.union($1) }, screen)
   }
 }
+
+extension LayoutTests {
+  func testEveryPresetAcrossDisplays() {
+    for bounds in [
+      screen, CGRect(x: 0, y: -1300, width: 997, height: 1300),
+      CGRect(x: 310, y: 36, width: 1832, height: 1027),
+    ] {
+      for tile in Tile.allCases where tile != .restore {
+        let target = tile.frame(in: bounds)!
+        for gap: CGFloat in [0, 1, 9, 32] {
+          let r = spaced(target, in: bounds, gap: gap)
+          XCTAssertTrue(bounds.contains(r))
+          XCTAssertFalse(r.isEmpty)
+          let roundTrip = flip(flip(r, primaryHeight: 900), primaryHeight: 900)
+          XCTAssertEqual(roundTrip.minY, r.minY, accuracy: 1e-9)
+          XCTAssertEqual(roundTrip.minX, r.minX)
+          XCTAssertEqual(roundTrip.size, r.size)
+        }
+      }
+    }
+  }
+}

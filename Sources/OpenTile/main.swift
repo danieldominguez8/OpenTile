@@ -189,6 +189,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     permission.action = allowed ? nil : #selector(authorize)
     item.button?.toolTip = "OpenTile — " + permission.title
     if !allowed {
+      assistTask?.cancel()
       clearFocus()
       drag = nil
       pending = nil
@@ -211,6 +212,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     guard AXIsProcessTrusted() else {
       updateAccess()
+      welcome()
       NSSound.beep()
       return
     }
@@ -275,8 +277,17 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
         .leftMouseDown, .leftMouseDragged, .leftMouseUp,
       ]) { [weak self] event in
         guard let self else { return }
-        if event.type == .leftMouseDown || event.type == .leftMouseUp {
+        if event.type == .leftMouseDown {
+          self.timer?.invalidate()
+          self.drag = nil
+          self.pending = nil
           self.poll()
+        } else if event.type == .leftMouseUp {
+          self.timer?.invalidate()
+          if let (w, original, mouse) = self.drag {
+            self.updateDrag(w, original, mouse, NSEvent.mouseLocation)
+          }
+          self.finishDrag()
         } else if self.timer?.isValid != true {
           self.timer = Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: false) {
             [weak self] _ in self?.poll()
@@ -285,18 +296,18 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
     }
   }
-  @objc func poll() {
-    guard NSEvent.pressedMouseButtons & 1 != 0 else {
-      if let (window, frame, _) = drag, let (tile, screen) = pending {
-        choose(tile, screen, window, frame, shortcut: false)
-      } else if let (w, start, _) = drag {
-        resizeNeighbors(w, start)
-      }
-      if pending != nil { preview.orderOut(nil) }
-      drag = nil
-      pending = nil
-      return
+  func finishDrag() {
+    if let (window, frame, _) = drag, let (tile, screen) = pending {
+      choose(tile, screen, window, frame, shortcut: false)
+    } else if let (w, start, _) = drag {
+      resizeNeighbors(w, start)
     }
+    if pending != nil { preview.orderOut(nil) }
+    drag = nil
+    pending = nil
+  }
+  func poll() {
+    guard NSEvent.pressedMouseButtons & 1 != 0 else { return }
     let point = NSEvent.mouseLocation
     guard let (window, start, mouse) = drag else {
       if trusted == true, let w = Window(), let frame = w.frame,
@@ -306,6 +317,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
       return
     }
+    updateDrag(window, start, mouse, point)
+  }
+  func updateDrag(_ window: Window, _ start: CGRect, _ mouse: CGPoint, _ point: CGPoint) {
     let previous = pending
     pending = nil
     defer { if pending == nil && previous != nil { preview.orderOut(nil) } }

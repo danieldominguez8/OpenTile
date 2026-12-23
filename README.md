@@ -16,8 +16,12 @@ Focus a window and press **Control–Option–Space**. Hover over a tile to prev
 
 ```sh
 brew tap danieldominguez8/opentile https://github.com/danieldominguez8/OpenTile.git
+# If Homebrew asks for trust, review Casks/opentile.rb first.
+brew trust --cask danieldominguez8/opentile/opentile
 brew install --cask danieldominguez8/opentile/opentile
 ```
+
+Skip the trust command on versions of Homebrew that do not offer it.
 
 ## Studio
 

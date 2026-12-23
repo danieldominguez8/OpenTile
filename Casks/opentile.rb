@@ -8,7 +8,7 @@ cask "opentile" do
   homepage "https://danieldominguez8.github.io/OpenTile/"
 
   auto_updates true
-  depends_on macos: ">= :ventura"
+  depends_on macos: :ventura
 
   app "OpenTile.app"
 end

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+<channel><title>OpenTile</title><item>
+<title>OpenTile 1.0.0</title>
+<sparkle:version>100</sparkle:version>
+<sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<enclosure url="https://github.com/danieldominguez8/OpenTile/releases/download/v1.0.0/OpenTile-1.0.0.dmg" length="2767634" type="application/octet-stream" sparkle:edSignature="lATKsflYFXGa+0yFg9noBl6OLTmfUEFNw2dclsCEHDAaid8gpnUOk/itnL6PA84FCgQ/FFKeebTFbKmQNWSJCw=="/>
+</item></channel></rss>

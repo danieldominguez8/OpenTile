@@ -157,3 +157,57 @@ public func transferred(_ rect: CGRect, from src: CGRect, to dest: CGRect) -> CG
   result.origin = fittedOrigin(result, actual: result.size, bounds: dest)
   return result
 }
+
+extension Tile {
+  public var opposite: Tile? {
+    switch self {
+    case .left: return .right
+    case .right: return .left
+    case .top: return .bottom
+    case .bottom: return .top
+    case .west: return .wideRight
+    case .east: return .wideLeft
+    case .wideLeft: return .east
+    case .wideRight: return .west
+    case .upper: return .lowerTwo
+    case .lower: return .upperTwo
+    case .upperTwo: return .lower
+    case .lowerTwo: return .upper
+    default: return nil
+    }
+  }
+  public func cycled(_ step: Int) -> Tile {
+    let options: [Tile]
+    switch self {
+    case .left: options = [.left, .west, .wideLeft, .restore]
+    case .right: options = [.right, .east, .wideRight, .restore]
+    case .top: options = [.top, .upper, .upperTwo, .restore]
+    case .bottom: options = [.bottom, .lower, .lowerTwo, .restore]
+    default: return self
+    }
+    return options[max(0, step) % 4]
+  }
+}
+
+public struct Zone: Codable, Equatable {
+  public var x, y, w, h: Int
+  public init(_ x: Int, _ y: Int, _ w: Int, _ h: Int) {
+    self.x = x
+    self.y = y
+    self.w = w
+    self.h = h
+  }
+  public func frame(in b: CGRect) -> CGRect {
+    func edge(_ v: Int, _ span: CGFloat) -> CGFloat { (span * CGFloat(v) / 100).rounded() }
+    let l = edge(x, b.width)
+    let t = edge(y, b.height)
+    return CGRect(
+      x: b.minX + l, y: b.minY + t, width: edge(x + w, b.width) - l,
+      height: edge(y + h, b.height) - t)
+  }
+  public var valid: Bool {
+    (0...90).contains(x) && (0...90).contains(y) && (10...100 - x).contains(w)
+      && (10...100 - y).contains(h)
+  }
+  public static let starter = [Zone(0, 0, 65, 100), Zone(65, 0, 35, 50), Zone(65, 50, 35, 50)]
+}

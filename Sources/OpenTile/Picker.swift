@@ -8,6 +8,7 @@ extension Controller {
   @objc func showKeys() { show(2) }
   func show(_ tab: Int) {
     hideHover()
+    clearFocus()
     if panel?.isVisible != true { captured = AXIsProcessTrusted() ? Window() : nil }
     let p =
       panel
@@ -55,7 +56,7 @@ struct Card: View {
     } label: {
       VStack(spacing: 6) {
         Diagram(tile: tile)
-        Text(tile.rawValue).font(.system(size: 12, weight: .medium)).lineLimit(1)
+        Text(tr(tile.rawValue)).font(.system(size: 12, weight: .medium)).lineLimit(1)
           .minimumScaleFactor(0.8)
       }.frame(maxWidth: .infinity).frame(height: 84)
         .background(
@@ -63,7 +64,7 @@ struct Card: View {
           in: RoundedRectangle(cornerRadius: 12)
         )
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(hover ? Color.accentColor : .clear))
-    }.buttonStyle(.plain).onHover {
+    }.accessibilityLabel(Text(tr(tile.rawValue))).buttonStyle(.plain).onHover {
       hover = $0
       controller.hover(tile, active: $0)
     }.onDisappear { controller.hover(tile, active: false) }.help(controller.bindings[index].title)
@@ -92,7 +93,8 @@ struct PickerView: View {
         Text("Workspaces").tag(1)
         Text("Shortcuts").tag(2)
         Text("Settings").tag(3)
-      }.labelsHidden().pickerStyle(.segmented).frame(width: 476).onChange(of: tab) { _ in
+        Text("Studio").tag(4)
+      }.labelsHidden().pickerStyle(.segmented).frame(width: 554).onChange(of: tab) { _ in
         message = ""
       }
       Divider()
@@ -115,7 +117,7 @@ struct PickerView: View {
       } else if tab == 2 {
         shortcuts
       } else {
-        Preferences()
+        if tab == 4 { Studio() } else { Preferences() }
       }
       Spacer(minLength: 0)
       if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
@@ -132,7 +134,7 @@ struct PickerView: View {
   }
   func section(_ label: String, _ indexes: [Int], _ count: Int) -> some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text(label).font(.headline)
+      Text(tr(label)).font(.headline)
       LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: count), spacing: 8) {
         ForEach(indexes, id: \.self) { Card(index: $0) }
       }
@@ -149,14 +151,14 @@ struct PickerView: View {
         Button("Save") {
           let slots = controller.windows().map { $0.0 }
           guard !slots.isEmpty else {
-            message = "No eligible windows found."
+            message = tr("No eligible windows found.")
             return
           }
           var all = saved
           all[name.trimmingCharacters(in: .whitespacesAndNewlines)] = slots
           store(all)
           name = ""
-          message = "Saved locally."
+          message = tr("Saved locally.")
         }.disabled(
           name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || saved[name.trimmingCharacters(in: .whitespacesAndNewlines)] != nil)
@@ -166,18 +168,18 @@ struct PickerView: View {
           HStack {
             Image(systemName: "macwindow.on.rectangle").foregroundStyle(Color.accentColor)
             Text(key).bold()
-            Text("\(saved[key]?.count ?? 0) windows").foregroundStyle(.secondary)
+            Text("\(saved[key]?.count ?? 0) " + tr("Windows")).foregroundStyle(.secondary)
             Spacer()
             Button("Restore") {
               let slots = saved[key] ?? []
               let count = controller.restoreWorkspace(slots)
-              message = "Matched \(count) of \(slots.count) windows."
+              message = tr("Matched") + " \(count) / \(slots.count)"
             }
             Button {
               deleting = key
             } label: {
               Image(systemName: "trash")
-            }.help("Delete workspace")
+            }.accessibilityLabel(Text("Delete workspace")).help("Delete workspace")
           }.padding(12).background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
         }
       }
@@ -187,6 +189,10 @@ struct PickerView: View {
     ) {
       Button("Delete", role: .destructive) {
         var all = saved
+        for key in prefs.dictionaryRepresentation().keys
+        where key.hasPrefix("auto.") && prefs.string(forKey: key) == deleting {
+          prefs.removeObject(forKey: key)
+        }
         all.removeValue(forKey: deleting)
         store(all)
       }
@@ -217,7 +223,7 @@ struct PickerView: View {
         Button("Apply") {
           message =
             controller.assign(choice, selection)
-            ? "Saved \(choice.title)" : "Shortcut in use. Choose another combination."
+            ? tr("Saved") + " \(choice.title)" : tr("Shortcut in use. Choose another combination.")
         }.buttonStyle(.borderedProminent)
       }
       Text("Choose None to turn off a shortcut. Letter keys use US keyboard positions.")

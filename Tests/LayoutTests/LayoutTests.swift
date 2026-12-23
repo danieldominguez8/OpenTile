@@ -100,3 +100,32 @@ extension LayoutTests {
       transferred(Tile.right.frame(in: src)!, from: src, to: dest), Tile.right.frame(in: dest))
   }
 }
+
+extension LayoutTests {
+  func testCycleSequence() {
+    XCTAssertEqual(
+      (0...4).map { Tile.left.cycled($0) }, [.left, .west, .wideLeft, .restore, .left])
+    XCTAssertEqual(Tile.center.cycled(3), .center)
+  }
+  func testComplements() {
+    for tile in Tile.allCases {
+      guard let pair = tile.opposite else { continue }
+      XCTAssertEqual(pair.opposite, tile)
+      let a = tile.frame(in: screen)!
+      let b = pair.frame(in: screen)!
+      XCTAssertEqual(a.union(b), screen)
+      XCTAssertEqual(a.width * a.height + b.width * b.height, screen.width * screen.height)
+    }
+  }
+  func testZoneRoundingAndValidation() throws {
+    XCTAssertFalse(Zone(91, 0, 10, 100).valid)
+    XCTAssertFalse(Zone(-1, 0, 60, 20).valid)
+    XCTAssertFalse(Zone(70, 25, 31, 30).valid)
+    let zones = try JSONDecoder().decode([Zone].self, from: JSONEncoder().encode(Zone.starter))
+    XCTAssertEqual(zones, Zone.starter)
+    let r = zones.map { $0.frame(in: screen) }
+    XCTAssertEqual(r[0].maxX, r[1].minX)
+    XCTAssertEqual(r[1].maxY, r[2].minY)
+    XCTAssertEqual(r.reduce(CGRect.null) { $0.union($1) }, screen)
+  }
+}

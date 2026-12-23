@@ -2,9 +2,12 @@ import Cocoa
 import Layout
 
 enum Action: Int, CaseIterable {
-  case previous, next, swap, undo
+  case previous, next, swap, undo, focusMode, zone1, zone2, zone3
   var title: String {
-    ["Previous display", "Next display", "Swap nearest window", "Undo arrangement"][rawValue]
+    [
+      "Previous display", "Next display", "Swap nearest window", "Undo arrangement", "Focus mode",
+      "Zone 1", "Zone 2", "Zone 3",
+    ][rawValue]
   }
 }
 
@@ -63,6 +66,13 @@ extension Controller {
       other.move(frame, within: bounds)
       window.move(rect, within: bounds)
     case .undo: undoArrangement()
+    case .focusMode: focus(window, screen, frame)
+    case .zone1, .zone2, .zone3:
+      let b = convert(screen.visibleFrame)
+      let zone = savedZones()[action.rawValue - Action.zone1.rawValue]
+      remember(window, frame)
+      record([(window, frame)])
+      window.move(spaced(zone.frame(in: b), in: b, gap: gap), within: b)
     }
   }
 

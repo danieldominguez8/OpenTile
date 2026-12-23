@@ -2,11 +2,26 @@
 
 # OpenTile
 
-Free MIT-licensed menu bar window manager for macOS 13+. No account, analytics, or network access. Build from source with Xcode. This preview has no notarized download.
+Free MIT-licensed menu bar window manager for macOS 13+. No account or analytics. Window management works offline. Optional Sparkle update checks use GitHub.
+
+[Download the Mac app](https://github.com/danieldominguez8/OpenTile/releases) · [Privacy and distribution](docs/distribution.md) · [Roadmap](https://github.com/danieldominguez8/OpenTile/milestones)
+
+Open the notarized DMG, drag OpenTile to Applications and launch it. Use Getting started in the menu to review Accessibility permission. If upgrading from a development build, quit the old copy first. Renew window control access in System Settings if needed.
 
 Focus a window and press **Control–Option–Space**. Hover over a tile to preview its location, then click to arrange the window. Press Escape to cancel.
 
 <img src="docs/layouts.png" width="560" alt="OpenTile layout picker with halves, corners and rows">
+
+## Studio
+
+<img src="docs/studio.png" width="560" alt="OpenTile Studio with a large left zone and two stacked right zones">
+
+- **Zones** lets you draw three rectangles or enter percentages. Save them, then use Control–Option–Shift with 7, 8 or 9. Try the [community templates](docs/templates.md).
+- **Automation** lets you choose per-app launch positions and associate a workspace with the current set of displays. Select Off to remove a rule. Open an app once to make it available in the list. Display identifiers can change with hardware configuration.
+- **Snap Assist** offers another eligible window after snapping a half, third or two-thirds. Press Escape to dismiss. Turn it on under Automation.
+- **Cycling** is optional. Repeat a Control–Option arrow within 1.6 seconds for half, third, two-thirds and restore.
+- **History** shows the previous positions of changed windows. Restore an entry to reverse changes back to that point. Closing a window removes the ability to restore it.
+- **Focus mode** centers the active window and dims its surroundings. Use Control–Option–Shift–F again to restore it. Switching or moving the window clears dimming.
 
 ## Window actions
 

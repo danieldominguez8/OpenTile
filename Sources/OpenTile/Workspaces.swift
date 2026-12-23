@@ -15,10 +15,12 @@ extension NSScreen {
 }
 
 extension Controller {
-  func windows() -> [(Slot, Window)] {
+  func windows(only: pid_t? = nil) -> [(Slot, Window)] {
     var result: [(Slot, Window)] = []
     for app in NSWorkspace.shared.runningApplications
-    where app.activationPolicy == .regular && !app.isHidden {
+    where (only == nil || only == app.processIdentifier) && app.activationPolicy == .regular
+      && !app.isHidden
+    {
       guard let id = app.bundleIdentifier, app.processIdentifier != getpid() else { continue }
       let ax = AXUIElementCreateApplication(app.processIdentifier)
       AXUIElementSetMessagingTimeout(ax, 0.25)

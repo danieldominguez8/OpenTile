@@ -29,7 +29,8 @@ struct TileKey: Codable, Equatable {
   var title: String { key.isEmpty ? "None" : Self.names[modifiers] + key.uppercased() }
   static let defaults = [
     "←", "→", "↑", "↓", "1", "2", "3", "4", "t", "m", "b", "u", "d", "l", "r", "↩", "⌫", "j", "k",
-    "i", "h", "n", "1", "2", "3", "4", "5", "6", "c", "Space", "←", "→", "s", "z",
+    "i", "h", "n", "1", "2", "3", "4", "5", "6", "c", "Space", "←", "→", "s", "z", "f", "7", "8",
+    "9",
   ].enumerated().map {
     TileKey(key: $0.element, modifiers: ((22...27).contains($0.offset) || $0.offset >= 30) ? 1 : 0)
   }
@@ -68,7 +69,7 @@ extension Controller {
     let b = bindings[i]
     row.keyEquivalent = keys[i] == nil ? "" : b.equivalent
     row.keyEquivalentModifierMask = TileKey.flags[b.modifiers]
-    row.toolTip = keys[i] == nil && !b.key.isEmpty ? "Shortcut unavailable" : nil
+    row.toolTip = keys[i] == nil && !b.key.isEmpty ? tr("Shortcut unavailable") : nil
   }
   func setupRows() {
     if let data = UserDefaults.standard.data(forKey: "bindings"),
@@ -78,13 +79,13 @@ extension Controller {
     {
       bindings.replaceSubrange(0..<saved.count, with: saved)
     }
-    let columns = NSMenu(title: "Columns")
-    let sixths = NSMenu(title: "Sixths")
+    let columns = NSMenu(title: tr("Columns"))
+    let sixths = NSMenu(title: tr("Sixths"))
     for (i, tile) in Tile.allCases.enumerated() {
       if [4, 8, 11, 15].contains(i) { menu.addItem(.separator()) }
       let parent = (17...21).contains(i) ? columns : ((22...27).contains(i) ? sixths : menu)
       let row = parent.addItem(
-        withTitle: tile.rawValue, action: #selector(selectTile), keyEquivalent: "")
+        withTitle: tr(tile.rawValue), action: #selector(selectTile), keyEquivalent: "")
       row.target = self
       row.image = tile.menuIcon
       row.tag = i
@@ -99,16 +100,16 @@ extension Controller {
       menu.insertItem(row, at: 20)
     }
     let picker = NSMenuItem(
-      title: "Layout picker…", action: #selector(showPicker), keyEquivalent: "")
+      title: tr("Layout picker…"), action: #selector(showPicker), keyEquivalent: "")
     picker.image = NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: nil)
     picker.target = self
     menu.insertItem(picker, at: 1)
     menu.insertItem(.separator(), at: 2)
     rows.append(picker)
-    let actions = NSMenu(title: "Window actions")
+    let actions = NSMenu(title: tr("Window actions"))
     for action in Action.allCases {
       let row = actions.addItem(
-        withTitle: action.title, action: #selector(selectTile), keyEquivalent: "")
+        withTitle: tr(action.title), action: #selector(selectTile), keyEquivalent: "")
       row.target = self
       row.tag = rows.count
       rows.append(row)
@@ -122,9 +123,9 @@ extension Controller {
       refreshRow(i)
     }
     menu.addItem(.separator())
-    menu.addItem(withTitle: "Workspaces…", action: #selector(showSpaces), keyEquivalent: "")
+    menu.addItem(withTitle: tr("Workspaces…"), action: #selector(showSpaces), keyEquivalent: "")
       .target = self
-    menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
+    menu.addItem(withTitle: tr("Settings…"), action: #selector(showSettings), keyEquivalent: ",")
       .target =
       self
   }

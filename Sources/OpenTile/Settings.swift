@@ -29,6 +29,9 @@ struct Preferences: View {
         }
         if !error.isEmpty { Text(error).foregroundStyle(.red) }
       }
+      #if canImport(Sparkle)
+        UpdateOptions()
+      #endif
       Section("Layout") {
         Toggle(
           "Preview layouts on hover", isOn: Binding(get: { !disabled }, set: { disabled = !$0 }))

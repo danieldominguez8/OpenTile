@@ -65,9 +65,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
   let menu = NSMenu()
   let permission = NSMenuItem(
-    title: "Allow Accessibility…", action: #selector(authorize), keyEquivalent: "")
+    title: tr("Allow Accessibility…"), action: #selector(authorize), keyEquivalent: "")
   let toggle = NSMenuItem(
-    title: "Snap when dragging", action: #selector(changeDrag), keyEquivalent: "")
+    title: tr("Snap when dragging"), action: #selector(changeDrag), keyEquivalent: "")
   var history: [(Window, CGRect)] = []
   var keys: [Int: EventHotKeyRef] = [:]
   var rows: [NSMenuItem] = []
@@ -77,6 +77,14 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var hovering: Tile?
   var undoStack: [[(Window, CGRect)]] = []
   var timer: Timer?
+  var focusTimer: Timer?
+  var dimmers: [NSPanel] = []
+  var displayKey = ""
+  var assistTask: DispatchWorkItem?
+  var assistChoices: [(Window, Tile, NSScreen)] = []
+  var lastCycle: (Tile, Window, TimeInterval)?
+  var cycleStep = 0
+  var mouseMonitor: Any?
   var drag: (Window, CGRect, CGPoint)?
   var pending: (Tile, NSScreen)?
   let preview = NSPanel(
@@ -119,17 +127,22 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
             MemoryLayout<EventHotKeyID>.size, nil, &id) == noErr,
           id.signature == 0x4f54_494c
         else { return OSStatus(eventNotHandledErr) }
-        controller.performTile(Int(id.id))
+        controller.performTile(Int(id.id), shortcut: true)
         return noErr
       }, 1, &spec, nil, nil)
     setupRows()
+    setupAutomation()
+    #if canImport(Sparkle)
+      _ = updater
+    #endif
     if CommandLine.arguments.contains("--picker") {
       DispatchQueue.main.async { self.showPicker() }
     }
     #if DEBUG
       if let path = ProcessInfo.processInfo.environment["OPENTILE_RENDER"] {
         DispatchQueue.main.async {
-          self.show(Int(ProcessInfo.processInfo.environment["OPENTILE_TAB"] ?? "0") ?? 0)
+          let tab = Int(ProcessInfo.processInfo.environment["OPENTILE_TAB"] ?? "0") ?? 0
+          if tab == 5 { self.welcome() } else { self.show(tab) }
           DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) {
             let v = self.panel!.contentView!
             let bitmap = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
@@ -146,9 +159,19 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.addItem(toggle)
     configureDrag()
     menu.addItem(
-      withTitle: "Quit OpenTile", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"
+      withTitle: tr("Quit OpenTile"), action: #selector(NSApplication.terminate(_:)),
+      keyEquivalent: "q"
     )
+    menu.insertItem(
+      withTitle: tr("Getting started…"), action: #selector(welcome), keyEquivalent: "",
+      at: menu.items.count - 1
+    ).target = self
     updateAccess()
+    #if !DEBUG
+      if !prefs.bool(forKey: "welcomed") && !CommandLine.arguments.contains("--picker") {
+        DispatchQueue.main.async { self.welcome() }
+      }
+    #endif
     Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
       self?.updateAccess()
     }
@@ -162,10 +185,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     UserDefaults.standard.set(allowed, forKey: "lastAccessCheck")
     permission.isHidden = allowed
     permission.image = NSImage(systemSymbolName: "lock.open", accessibilityDescription: nil)
-    permission.title = allowed ? "Window control enabled" : "Enable window control…"
+    permission.title = allowed ? tr("Window control enabled") : tr("Enable window control…")
     permission.action = allowed ? nil : #selector(authorize)
     item.button?.toolTip = "OpenTile — " + permission.title
     if !allowed {
+      clearFocus()
       drag = nil
       pending = nil
       preview.orderOut(nil)
@@ -176,7 +200,15 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
   }
   @objc func selectTile(_ sender: NSMenuItem) { performTile(sender.tag) }
-  func performTile(_ index: Int) {
+  func performTile(_ index: Int, shortcut: Bool = false) {
+    assistTask?.cancel()
+    if !dimmers.isEmpty {
+      clearFocus()
+      if index == Tile.allCases.count + 1 + Action.focusMode.rawValue {
+        undoArrangement()
+        return
+      }
+    }
     guard AXIsProcessTrusted() else {
       updateAccess()
       NSSound.beep()
@@ -202,7 +234,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
       run(action, window: window, frame: frame, screen: screen)
       return
     }
-    apply(Tile.allCases[index], screen, window, frame)
+    choose(Tile.allCases[index], screen, window, frame, shortcut: shortcut)
   }
   func screenFor(_ frame: CGRect) -> NSScreen? {
     func area(_ screen: NSScreen) -> CGFloat {
@@ -230,20 +262,33 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
   func configureDrag() {
     timer?.invalidate()
+    if let monitor = mouseMonitor {
+      NSEvent.removeMonitor(monitor)
+      mouseMonitor = nil
+    }
     drag = nil
     pending = nil
     preview.orderOut(nil)
     toggle.state = UserDefaults.standard.bool(forKey: "disableDrag") ? .off : .on
     if toggle.state == .on || UserDefaults.standard.bool(forKey: "linked") {
-      timer = Timer.scheduledTimer(
-        timeInterval: 1 / 30, target: self, selector: #selector(poll), userInfo: nil,
-        repeats: true)
+      mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [
+        .leftMouseDown, .leftMouseDragged, .leftMouseUp,
+      ]) { [weak self] event in
+        guard let self else { return }
+        if event.type == .leftMouseDown || event.type == .leftMouseUp {
+          self.poll()
+        } else if self.timer?.isValid != true {
+          self.timer = Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: false) {
+            [weak self] _ in self?.poll()
+          }
+        }
+      }
     }
   }
   @objc func poll() {
     guard NSEvent.pressedMouseButtons & 1 != 0 else {
       if let (window, frame, _) = drag, let (tile, screen) = pending {
-        apply(tile, screen, window, frame)
+        choose(tile, screen, window, frame, shortcut: false)
       } else if let (w, start, _) = drag {
         resizeNeighbors(w, start)
       }

@@ -8,7 +8,7 @@ dmg=dist/$file
 xcrun stapler validate "$dmg"
 test "$(dist/sparkle/bin/generate_keys --account community.opentile.mac -p)" = "$(cat scripts/update-public-key.txt)"
 sig=$(dist/sparkle/bin/sign_update --account community.opentile.mac -p "$dmg")
-dist/sparkle/bin/sign_update --account community.opentile.mac --verify "$dmg" "$sig"
+swift scripts/verify.swift scripts/update-public-key.txt "$dmg" "$sig"
 (cd dist; shasum -a 256 "$file" > "$file.sha256")
 cat > docs/appcast.xml <<XML
 <?xml version="1.0" encoding="utf-8"?>

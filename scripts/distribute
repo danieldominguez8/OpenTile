@@ -14,6 +14,8 @@ fi
 echo 'd1ab0b72bb04127d1bc3c530a65521a69399149c772d18937e4b5a18a73ade98  dist/Sparkle.tar.xz' | shasum -a 256 -c -
 sdk=$(mktemp -d "$PWD/dist/sdk.XXXXXXXX")
 tar xf dist/Sparkle.tar.xz -C "$sdk"
+mkdir -p dist/sparkle
+ditto "$sdk/bin" dist/sparkle/bin
 for arch in arm64 x86_64; do
   mkdir "$sdk/$arch"
   xcrun swiftc -swift-version 5 -target "$arch-apple-macos13.0" -O -whole-module-optimization -parse-as-library -emit-object -emit-module -module-name Layout -emit-module-path "$sdk/$arch/Layout.swiftmodule" Sources/Layout/*.swift -o "$sdk/$arch/layout.o"

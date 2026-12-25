@@ -3,13 +3,18 @@ import SwiftUI
 
 extension Controller {
   @objc func showPicker() { show(0) }
+  @objc func showTools() { show(5) }
   @objc func showSpaces() { show(1) }
   @objc func showSettings() { show(3) }
   @objc func showKeys() { show(2) }
   func show(_ tab: Int) {
     hideHover()
     clearFocus()
-    if panel?.isVisible != true { captured = AXIsProcessTrusted() ? Window() : nil }
+    if column.isShown {
+      column.close()
+    } else if panel?.isVisible != true {
+      captured = AXIsProcessTrusted() ? Window() : nil
+    }
     let p =
       panel
       ?? NSPanel(
@@ -17,12 +22,13 @@ extension Controller {
         backing: .buffered, defer: false)
     p.delegate = self
     p.title = "OpenTile"
+    p.titleVisibility = .hidden
     p.titlebarAppearsTransparent = true
     p.isReleasedWhenClosed = false
     p.level = .floating
     p.hidesOnDeactivate = true
     p.contentView = NSHostingView(rootView: PickerView(tab: tab))
-    p.setContentSize(NSSize(width: 630, height: 544))
+    p.setContentSize(NSSize(width: 630, height: 564))
     p.center()
     panel = p
     NSApp.activate(ignoringOtherApps: true)
@@ -35,10 +41,17 @@ struct Diagram: View {
   var body: some View {
     let r = tile.frame(in: CGRect(x: 0, y: 0, width: 54, height: 36))
     ZStack {
-      RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.12))
+      RoundedRectangle(cornerRadius: 7).fill(Color.secondary.opacity(0.11))
+        .overlay(
+          RoundedRectangle(cornerRadius: 7).stroke(Color.secondary.opacity(0.34), lineWidth: 1))
       if let r {
-        RoundedRectangle(cornerRadius: 3).fill(Color.accentColor.gradient)
-          .frame(width: r.width, height: r.height).position(x: r.midX + 3, y: 39 - r.midY)
+        RoundedRectangle(cornerRadius: 3).fill(
+          LinearGradient(
+            colors: [
+              Color(red: 0.12, green: 0.74, blue: 0.96), Color(red: 0.12, green: 0.37, blue: 0.97),
+            ], startPoint: .topLeading, endPoint: .bottomTrailing)
+        )
+        .frame(width: r.width, height: r.height).position(x: r.midX + 3, y: 39 - r.midY)
       } else {
         Image(systemName: "arrow.uturn.backward").foregroundStyle(Color.accentColor)
       }
@@ -48,6 +61,7 @@ struct Diagram: View {
 
 struct Card: View {
   let index: Int
+  var showKey = false
   @State private var hover = false
   var body: some View {
     let tile = Tile.allCases[index]
@@ -58,12 +72,19 @@ struct Card: View {
         Diagram(tile: tile)
         Text(tr(tile.rawValue)).font(.system(size: 12, weight: .medium)).lineLimit(1)
           .minimumScaleFactor(0.8)
-      }.frame(maxWidth: .infinity).frame(height: 84)
+        if showKey {
+          Text(controller.keys[index] != nil ? controller.bindings[index].title : " ").font(
+            .system(size: 11, weight: .medium)
+          ).foregroundStyle(.secondary)
+        }
+      }.frame(maxWidth: .infinity).frame(height: showKey ? 103 : 84)
         .background(
           hover ? Color.accentColor.opacity(0.13) : Color.primary.opacity(0.045),
           in: RoundedRectangle(cornerRadius: 12)
         )
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(hover ? Color.accentColor : .clear))
+        .overlay(
+          RoundedRectangle(cornerRadius: 12).stroke(
+            hover ? Color.accentColor : Color.primary.opacity(0.075)))
     }.accessibilityLabel(Text(tr(tile.rawValue))).buttonStyle(.plain).onHover {
       hover = $0
       controller.hover(tile, active: $0)
@@ -73,6 +94,7 @@ struct Card: View {
 
 struct PickerView: View {
   @State var tab: Int
+  @State private var group = 0
   @State private var name = ""
   @State private var message = ""
   @AppStorage("linked") var linked = false
@@ -87,37 +109,79 @@ struct PickerView: View {
     if let encoded = try? JSONEncoder().encode(records) { data = encoded }
   }
   var body: some View {
-    VStack(spacing: 14) {
+    VStack(spacing: 11) {
+      HStack(spacing: 8) {
+        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 32, height: 32)
+        Text("OpenTile").font(.system(size: 19, weight: .bold, design: .rounded))
+        Spacer()
+        Button {
+          controller.menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        } label: {
+          Image(systemName: "ellipsis.circle").font(.system(size: 18)).frame(width: 28, height: 28)
+        }
+        .buttonStyle(.plain).help("Window actions").accessibilityLabel(Text("Window actions"))
+      }
       Picker("OpenTile", selection: $tab) {
         Text("Layouts").tag(0)
         Text("Workspaces").tag(1)
         Text("Shortcuts").tag(2)
         Text("Settings").tag(3)
         Text("Studio").tag(4)
-      }.labelsHidden().pickerStyle(.segmented).frame(width: 554).onChange(of: tab) { _ in
+        Text("Tools").tag(5)
+      }.labelsHidden().pickerStyle(.segmented).frame(width: 582).onChange(of: tab) { _ in
         message = ""
       }
       Divider()
       if tab == 0 {
-        ScrollView {
-          VStack(alignment: .leading, spacing: 16) {
-            if controller.captured == nil {
-              Text("Focus a window and reopen the picker to arrange it.").foregroundStyle(
-                .secondary)
-            }
-            section("Halves & corners", Array(0...7), 4)
-            section("Rows", Array(8...14), 4)
-            section("Columns", Array(17...21), 5)
-            section("Sixths", Array(22...27), 3)
-            section("Window", [28, 15, 16], 3)
-          }.padding(.horizontal, 3).padding(.bottom)
+        HStack(spacing: 6) {
+          ForEach(0..<4, id: \.self) { i in
+            let active = group == i
+            Button {
+              group = i
+            } label: {
+              Text(tr(["Halves & corners", "Rows", "Columns", "Sixths"][i])).font(
+                .system(size: 12, weight: .semibold)
+              )
+              .foregroundStyle(active ? Color.accentColor : Color.secondary)
+              .padding(.horizontal, 11).padding(.vertical, 6)
+              .background(active ? Color.accentColor.opacity(0.14) : .clear, in: Capsule())
+            }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+          }
+          Spacer()
+        }
+        let presets = [Array(0...7), Array(8...14), Array(17...21), Array(22...27)][group]
+        LazyVGrid(
+          columns: Array(repeating: GridItem(.flexible()), count: group >= 2 ? 3 : 4), spacing: 9
+        ) {
+          ForEach(presets, id: \.self) { Card(index: $0, showKey: true) }
+        }
+        if controller.captured == nil {
+          Text("Focus a window and reopen the picker to arrange it.").font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        HStack {
+          ForEach([28, 15, 16], id: \.self) { i in
+            Button {
+              controller.performTile(i)
+            } label: {
+              Label(
+                tr(Tile.allCases[i].rawValue),
+                systemImage: i == 28
+                  ? "scope"
+                  : (i == 15 ? "arrow.up.left.and.arrow.down.right" : "arrow.uturn.backward")
+              ).frame(maxWidth: .infinity)
+            }.controlSize(.large).help(controller.bindings[i].title)
+          }
+        }
+        HStack(spacing: 8) {
+          ForEach(0..<3, id: \.self) { i in ZoneButton(index: i) }
         }
       } else if tab == 1 {
         spaces
       } else if tab == 2 {
         shortcuts
       } else {
-        if tab == 4 { Studio() } else { Preferences() }
+        if tab == 5 { ToolsView() } else if tab == 4 { Studio() } else { Preferences() }
       }
       Spacer(minLength: 0)
       if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
@@ -129,16 +193,8 @@ struct PickerView: View {
         Spacer()
         Button("Done") { controller.panel?.close() }.keyboardShortcut(.cancelAction)
       }
-    }.padding(.horizontal, 24).padding(.bottom, 18).padding(.top, 36).frame(width: 630, height: 544)
+    }.padding(.horizontal, 24).padding(.bottom, 18).padding(.top, 8).frame(width: 630, height: 564)
       .background(Color(nsColor: .windowBackgroundColor))
-  }
-  func section(_ label: String, _ indexes: [Int], _ count: Int) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text(tr(label)).font(.headline)
-      LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: count), spacing: 8) {
-        ForEach(indexes, id: \.self) { Card(index: $0) }
-      }
-    }
   }
   var spaces: some View {
     VStack(alignment: .leading, spacing: 14) {
@@ -160,7 +216,7 @@ struct PickerView: View {
           name = ""
           message = tr("Saved locally.")
         }.disabled(
-          name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+          !Command.validName(name.trimmingCharacters(in: .whitespacesAndNewlines))
             || saved[name.trimmingCharacters(in: .whitespacesAndNewlines)] != nil)
       }
       ScrollView {
@@ -173,7 +229,7 @@ struct PickerView: View {
             Button("Restore") {
               let slots = saved[key] ?? []
               let count = controller.restoreWorkspace(slots)
-              message = tr("Matched") + " \(count) / \(slots.count)"
+              message = tr("Placed exactly") + " \(count) / \(slots.count)"
             }
             Button {
               deleting = key
@@ -233,6 +289,41 @@ struct PickerView: View {
 }
 
 extension Controller: NSWindowDelegate {
-  func windowWillClose(_ notification: Notification) { hideHover() }
+  func windowWillClose(_ notification: Notification) {
+    hideHover()
+    cancelArrangement()
+  }
   func windowDidResignKey(_ notification: Notification) { hideHover() }
+}
+
+struct ZoneButton: View {
+  let index: Int
+  @State private var hovered = false
+  var body: some View {
+    let i = Tile.allCases.count + 1 + Action.zone1.rawValue + index
+    let r = savedZones()[index].frame(in: CGRect(x: 2, y: 2, width: 42, height: 28))
+    Button {
+      controller.performTile(i)
+    } label: {
+      HStack(spacing: 10) {
+        ZStack {
+          RoundedRectangle(cornerRadius: 5).fill(Color.secondary.opacity(0.12))
+          RoundedRectangle(cornerRadius: 2).fill(
+            LinearGradient(
+              colors: [.mint, .teal], startPoint: .topLeading, endPoint: .bottomTrailing)
+          ).frame(width: r.width, height: r.height).position(x: r.midX, y: r.midY)
+        }.frame(width: 46, height: 32)
+        VStack(alignment: .leading, spacing: 3) {
+          Text(controller.rows[i].title).font(.system(size: 12, weight: .medium))
+          if controller.keys[i] != nil {
+            Text(controller.bindings[i].title).font(.caption).foregroundStyle(.secondary)
+          }
+        }
+      }.frame(maxWidth: .infinity).frame(height: 61)
+        .background(
+          Color.teal.opacity(hovered ? 0.2 : 0.08), in: RoundedRectangle(cornerRadius: 10)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.teal.opacity(hovered ? 0.8 : 0.2)))
+    }.buttonStyle(.plain).onHover { hovered = $0 }
+  }
 }

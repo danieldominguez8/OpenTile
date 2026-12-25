@@ -26,11 +26,17 @@ extension Controller {
   }
   @objc func launched(_ note: Notification) {
     guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-      let id = app.bundleIdentifier,
+      let id = app.bundleIdentifier, !arrangingApps.contains(id),
       let key = prefs.string(forKey: "rule." + id), let tile = Tile(rawValue: key)
     else { return }
     func arrange(_ attempts: Int) {
-      guard !app.isTerminated, AXIsProcessTrusted(), prefs.string(forKey: "rule." + id) == key
+      if let start = prefs.object(forKey: "composerLaunch." + id) as? Date,
+        let launched = app.launchDate, ComposerLaunch.covers(start: start, launch: launched)
+      {
+        return
+      }
+      guard !arrangingApps.contains(id), !app.isTerminated, AXIsProcessTrusted(),
+        prefs.string(forKey: "rule." + id) == key
       else { return }
       if let window = windows(only: app.processIdentifier).first?.1, let frame = window.frame,
         let screen = screenFor(frame)
@@ -44,6 +50,8 @@ extension Controller {
   }
   @objc func displaysChanged() {
     clearFocus()
+    hidePalette()
+    interruptComposition()
     NSObject.cancelPreviousPerformRequests(
       withTarget: self, selector: #selector(restoreDisplays), object: nil)
     perform(#selector(restoreDisplays), with: nil, afterDelay: 1.5)
@@ -164,10 +172,11 @@ extension Controller {
   @objc func welcome() {
     show(0)
     panel?.contentView = NSHostingView(rootView: Welcome())
-    panel?.setContentSize(NSSize(width: 550, height: 440))
+    panel?.setContentSize(NSSize(width: 540, height: 350))
     panel?.center()
   }
   func restoreHistory(_ index: Int) {
+    interruptComposition()
     guard undoStack.indices.contains(index) else { return }
     var changes: [(Window, CGRect)] = []
     for group in undoStack[index...].reversed() {
@@ -182,6 +191,6 @@ extension Controller {
     let before = changes.compactMap { w, _ in w.frame.map { (w, $0) } }
     undoStack.removeSubrange(index...)
     record(before)
-    for (w, r) in changes where w.frame != nil { w.move(r) }
+    for (w, r) in changes where w.frame != nil { safeRestore(w, r) }
   }
 }

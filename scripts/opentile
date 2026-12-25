@@ -1,0 +1,4 @@
+#!/bin/bash
+set -eu
+app="${OPENTILE_APP:-/Applications/OpenTile.app}"
+exec "$app/Contents/MacOS/OpenTile" --command "$@"

@@ -181,38 +181,3 @@ struct Studio: View {
     }
   }
 }
-
-struct Welcome: View {
-  @AppStorage("lastAccessCheck") var allowed = false
-  var body: some View {
-    VStack(spacing: 16) {
-      Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 88, height: 88)
-      Text("Welcome to OpenTile").font(.largeTitle.bold())
-      Text(
-        "OpenTile needs Accessibility permission to move and resize windows. Window positions and saved layouts stay on this Mac."
-      ).multilineTextAlignment(.center).frame(maxWidth: 430)
-      if allowed {
-        Label("Window control enabled", systemImage: "checkmark.circle.fill").foregroundStyle(
-          .green)
-      } else {
-        Text(
-          "In Privacy & Security, enable OpenTile under Accessibility or Device Control and Data Access."
-        ).foregroundStyle(.secondary).multilineTextAlignment(.center)
-        HStack {
-          Button("Request access") { controller.authorize() }.buttonStyle(.borderedProminent)
-          Button("Open System Settings") {
-            NSWorkspace.shared.open(
-              URL(
-                string:
-                  "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
-          }
-        }
-      }
-      Text("Focus a window and press Control–Option–Space to pick a layout.").font(.callout)
-      Button("Done") {
-        prefs.set(true, forKey: "welcomed")
-        controller.panel?.close()
-      }.keyboardShortcut(.defaultAction)
-    }.padding(28).frame(width: 550, height: 440)
-  }
-}

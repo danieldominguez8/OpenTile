@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+fixture="$work/SettingsSmoke.app"
+mkdir -p "$fixture/Contents/MacOS"
+swiftc Sources/OpenTile/{Settings,MoreApps,Updates}.swift Tests/SettingsSmoke/main.swift -o "$fixture/Contents/MacOS/OpenTile"
+scripts/resources "$fixture"
+plutil -replace CFBundleIdentifier -string community.opentile.settings-smoke "$fixture/Contents/Info.plist"
+codesign --force --sign - "$fixture"
+bin="$fixture/Contents/MacOS/OpenTile"
+for mode in --all --only-discord; do
+  "$bin" "$mode" &
+  child=$!
+  if ! "$bin" "$mode" --check "$child"; then
+    kill "$child" 2>/dev/null || true
+    exit 1
+  fi
+  wait "$child"
+done

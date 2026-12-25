@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+app=$1
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+printf '%s\n' "$PWD"/Sources/OpenTile/*.swift >"$dir/sources"
+shift
+printf '%s\n' "$@" >"$dir/values"
+xcrun appintentsmetadataprocessor --output "$app/Contents/Resources" \
+  --toolchain-dir "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain" \
+  --module-name OpenTile --sdk-root "$(xcrun --show-sdk-path)" \
+  --xcode-version "$(xcodebuild -version | awk '/Build version/{print $3}')" \
+  --platform-family macOS --deployment-target 13.0 --target-triple "$(lipo -archs "$app/Contents/MacOS/OpenTile" | cut -d" " -f1)-apple-macos13.0" \
+  --source-file-list "$dir/sources" --swift-const-vals-list "$dir/values" \
+  --bundle-identifier community.opentile.mac --binary-file "$app/Contents/MacOS/OpenTile" \
+  --compile-time-extraction --deployment-aware-processing
+test -s "$app/Contents/Resources/Metadata.appintents/extract.actionsdata"

@@ -1,6 +1,6 @@
 cask "opentile" do
-  version "1.0.0"
-  sha256 "3bf2fe8a7be6b46a4b6ed5ad6db7a0bcbc5c5bfb3c2fd9d819cc8e7c81f00428"
+  version "1.7.0"
+  sha256 "f1ddc535428ad348eaf69e3d7ac8bbf794ee34b817f8f09027bcfe5129a5549d"
 
   url "https://github.com/danieldominguez8/OpenTile/releases/download/v#{version}/OpenTile-#{version}.dmg"
   name "OpenTile"

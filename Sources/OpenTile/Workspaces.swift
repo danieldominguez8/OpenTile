@@ -15,7 +15,7 @@ extension NSScreen {
 }
 
 extension Controller {
-  func windows(only: pid_t? = nil) -> [(Slot, Window)] {
+  func windows(only: pid_t? = nil, includeOffscreen: Bool = false) -> [(Slot, Window)] {
     var result: [(Slot, Window)] = []
     for app in NSWorkspace.shared.runningApplications
     where (only == nil || only == app.processIdentifier) && app.activationPolicy == .regular
@@ -39,7 +39,7 @@ extension Controller {
           attribute(kAXMinimizedAttribute) as? Bool != true,
           attribute("AXFullScreen") as? Bool != true,
           let r = window.frame, let screen = screenFor(r),
-          convert(screen.visibleFrame).intersects(r)
+          !r.isEmpty, includeOffscreen || convert(screen.visibleFrame).intersects(r)
         else { continue }
         let b = convert(screen.visibleFrame)
         let rel = CGRect(
@@ -57,9 +57,9 @@ extension Controller {
   }
 
   func restoreWorkspace(_ slots: [Slot]) -> Int {
+    interruptComposition()
     let available = windows()
-    var moved = 0
-    var group: [(Window, CGRect)] = []
+    var plans: [Placement] = []
     for slot in slots {
       guard
         let (_, w) = available.first(where: { $0.0.app == slot.app && $0.0.ordinal == slot.ordinal }
@@ -73,13 +73,9 @@ extension Controller {
       let target = CGRect(
         x: b.minX + (r.minX * b.width).rounded(), y: b.minY + (r.minY * b.height).rounded(),
         width: (r.width * b.width).rounded(), height: (r.height * b.height).rounded())
-      group.append((w, original))
-      remember(w, original)
-      w.move(target, within: b)
-      moved += 1
+      if !original.isEmpty { plans.append(Placement(w, screen, Arrange.fit(target, in: b))) }
     }
-    record(group)
-    return moved
+    return place(plans)
   }
 
   func remember(_ w: Window, _ rect: CGRect) {

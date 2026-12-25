@@ -27,6 +27,31 @@ struct TileKey: Codable, Equatable {
     ][key] ?? key
   }
   var title: String { key.isEmpty ? "None" : Self.names[modifiers] + key.uppercased() }
+  // Frozen 1.0 order for legacy preference migration. Menu display order never affects dispatch.
+  static let legacyNames =
+    [
+      "left", "right", "top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right",
+      "top-third", "middle-third", "bottom-third", "top-two-thirds", "bottom-two-thirds",
+      "bottom-left-third", "bottom-right-third", "maximize", "restore", "left-column",
+      "center-column", "right-column", "left-two-thirds", "right-two-thirds", "upper-left-sixth",
+      "upper-middle-sixth", "upper-right-sixth", "lower-left-sixth", "lower-middle-sixth",
+      "lower-right-sixth", "center",
+    ].map { "tile." + $0 } + [
+      "picker", "action.previous", "action.next", "action.swap", "action.undo", "action.focusMode",
+      "action.zone1", "action.zone2", "action.zone3",
+    ]
+  static let namesByAction =
+    Tile.allCases.map { "tile." + $0.slug } + ["picker"]
+    + Action.allCases.map { "action." + String(describing: $0) }
+  static func load(legacy: [TileKey]?, named: [String: TileKey]?) -> [TileKey] {
+    let migrated = named ?? Dictionary(uniqueKeysWithValues: zip(legacyNames, legacy ?? []))
+    return namesByAction.enumerated().map { i, name in
+      guard let key = migrated[name], flags.indices.contains(key.modifiers),
+        key.key.isEmpty || labels.contains(key.key)
+      else { return defaults[i] }
+      return key
+    }
+  }
   static let defaults = [
     "←", "→", "↑", "↓", "1", "2", "3", "4", "t", "m", "b", "u", "d", "l", "r", "↩", "⌫", "j", "k",
     "i", "h", "n", "1", "2", "3", "4", "5", "6", "c", "Space", "←", "→", "s", "z", "f", "7", "8",
@@ -60,7 +85,9 @@ extension Controller {
     if let old { UnregisterEventHotKey(old) }
     if binding.key.isEmpty { keys.removeValue(forKey: i) }
     bindings[i] = binding
-    UserDefaults.standard.set(try? JSONEncoder().encode(bindings), forKey: "bindings")
+    let named = Dictionary(uniqueKeysWithValues: zip(TileKey.namesByAction, bindings))
+    prefs.set(try? JSONEncoder().encode(named), forKey: "commandBindings")
+    prefs.set(try? JSONEncoder().encode(bindings), forKey: "bindings")
     refreshRow(i)
     return true
   }
@@ -72,18 +99,28 @@ extension Controller {
     row.toolTip = keys[i] == nil && !b.key.isEmpty ? tr("Shortcut unavailable") : nil
   }
   func setupRows() {
-    if let data = UserDefaults.standard.data(forKey: "bindings"),
-      let saved = try? JSONDecoder().decode([TileKey].self, from: data),
-      saved.count <= bindings.count,
-      saved.allSatisfy({ TileKey.flags.indices.contains($0.modifiers) })
-    {
-      bindings.replaceSubrange(0..<saved.count, with: saved)
+    let old = prefs.data(forKey: "bindings").flatMap {
+      try? JSONDecoder().decode([TileKey].self, from: $0)
     }
+    let named = prefs.data(forKey: "commandBindings").flatMap {
+      try? JSONDecoder().decode([String: TileKey].self, from: $0)
+    }
+    bindings = TileKey.load(legacy: old, named: named)
+    let halves = NSMenu(title: tr("Halves & corners"))
+    let bands = NSMenu(title: tr("Rows"))
     let columns = NSMenu(title: tr("Columns"))
     let sixths = NSMenu(title: tr("Sixths"))
+    let actions = NSMenu(title: tr("Window actions"))
     for (i, tile) in Tile.allCases.enumerated() {
-      if [4, 8, 11, 15].contains(i) { menu.addItem(.separator()) }
-      let parent = (17...21).contains(i) ? columns : ((22...27).contains(i) ? sixths : menu)
+      let parent: NSMenu
+      switch tile {
+      case .left, .right, .top, .bottom, .nw, .ne, .sw, .se: parent = halves
+      case .upper, .middle, .lower, .upperTwo, .lowerTwo, .lowerLeft, .lowerRight: parent = bands
+      case .west, .centerColumn, .east, .wideLeft, .wideRight: parent = columns
+      case .first, .second, .third, .fourth, .fifth, .sixth: parent = sixths
+      case .fill, .restore, .center: parent = actions
+      }
+      if [.nw, .upperTwo, .wideLeft, .fourth].contains(tile) { parent.addItem(.separator()) }
       let row = parent.addItem(
         withTitle: tr(tile.rawValue), action: #selector(selectTile), keyEquivalent: "")
       row.target = self
@@ -91,22 +128,14 @@ extension Controller {
       row.tag = i
       rows.append(row)
     }
-    for sub in [sixths, columns] {
-      let row = NSMenuItem(title: sub.title, action: nil, keyEquivalent: "")
-      row.submenu = sub
-      row.image = NSImage(
-        systemSymbolName: sub === columns ? "rectangle.split.3x1" : "rectangle.split.3x2",
-        accessibilityDescription: nil)
-      menu.insertItem(row, at: 20)
-    }
     let picker = NSMenuItem(
       title: tr("Layout picker…"), action: #selector(showPicker), keyEquivalent: "")
     picker.image = NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: nil)
     picker.target = self
-    menu.insertItem(picker, at: 1)
-    menu.insertItem(.separator(), at: 2)
+    menu.addItem(picker)
+    menu.addItem(.separator())
     rows.append(picker)
-    let actions = NSMenu(title: tr("Window actions"))
+    actions.addItem(.separator())
     for action in Action.allCases {
       let row = actions.addItem(
         withTitle: tr(action.title), action: #selector(selectTile), keyEquivalent: "")
@@ -114,15 +143,23 @@ extension Controller {
       row.tag = rows.count
       rows.append(row)
     }
-    let tools = NSMenuItem(title: actions.title, action: nil, keyEquivalent: "")
-    tools.submenu = actions
-    tools.image = NSImage(systemSymbolName: "arrow.left.arrow.right", accessibilityDescription: nil)
-    menu.insertItem(tools, at: 2)
+    for (sub, icon) in [
+      (halves, "rectangle.split.2x2"), (bands, "rectangle.split.1x2"),
+      (columns, "rectangle.split.3x1"), (sixths, "square.grid.3x2"),
+      (actions, "arrow.left.arrow.right"),
+    ] {
+      let row = NSMenuItem(title: sub.title, action: nil, keyEquivalent: "")
+      row.submenu = sub
+      row.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
+      menu.addItem(row)
+    }
     for i in rows.indices {
       _ = register(bindings[i], i)
       refreshRow(i)
     }
     menu.addItem(.separator())
+    menu.addItem(withTitle: tr("Tools"), action: #selector(showTools), keyEquivalent: "").target =
+      self
     menu.addItem(withTitle: tr("Workspaces…"), action: #selector(showSpaces), keyEquivalent: "")
       .target = self
     menu.addItem(withTitle: tr("Settings…"), action: #selector(showSettings), keyEquivalent: ",")

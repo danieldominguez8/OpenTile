@@ -4,13 +4,13 @@
 
 Free MIT-licensed menu bar window manager for macOS 13+. No account or analytics. Window management works offline. Optional Sparkle update checks use GitHub.
 
-[Download OpenTile 1.0 for Mac](https://github.com/danieldominguez8/OpenTile/releases/download/v1.0.0/OpenTile-1.0.0.dmg) · [Website](https://danieldominguez8.github.io/OpenTile/) · [Privacy and distribution](docs/distribution.md) · [Roadmap](https://github.com/danieldominguez8/OpenTile/milestones)
+[Download OpenTile 1.7 for Mac](https://github.com/danieldominguez8/OpenTile/releases/download/v1.7.0/OpenTile-1.7.0.dmg) · [Website](https://danieldominguez8.github.io/OpenTile/) · [Privacy and distribution](docs/distribution.md) · [Roadmap](https://github.com/danieldominguez8/OpenTile/milestones)
 
 Open the notarized DMG, drag OpenTile to Applications and launch it. Use Getting started in the menu to review Accessibility permission. If upgrading from a development build, quit the old copy first. Renew window control access in System Settings if needed.
 
 Focus a window and press **Control–Option–Space**. Hover over a tile to preview its location, then click to arrange the window. Press Escape to cancel.
 
-<img src="docs/layouts.png" width="560" alt="OpenTile layout picker with halves, corners and rows">
+<img src="docs/layouts.png" width="560" alt="OpenTile layout picker with halves, corners and custom zones">
 
 ## Install with Homebrew
 
@@ -22,6 +22,21 @@ brew install --cask danieldominguez8/opentile/opentile
 ```
 
 Skip the trust command on versions of Homebrew that do not offer it.
+
+## New in 1.7
+
+<img src="docs/composer.png" width="560" alt="Composer preview of three example apps in a main window and side stack">
+
+Open **Tools** from the compact blue menu or the picker. The original layout shortcuts still work.
+
+- **Menu** lets you pin favorites, reorder them and hide layouts. The full picker and right-click menu stay available.
+- **Arrange** lets you select windows, split them into rows, columns, a grid, a main window with a stack, or your three custom zones. Choose the destination, send selected windows to it or rotate across screens. Undo reverses a batch. Rescue returns windows whose title bars are out of reach. Fill free space fits the active window into the largest available rectangle.
+- **Composer** saves a named layout for two to six distinct applications. Start with the first app in the main slot. Move apps up to reorder. Enable Launch missing apps to open them when applying the layout. It uses the first eligible window per app. Custom layouts save a snapshot of up to three Studio zones.
+- **Window actions** includes Gather windows, Move to pointer display, Fill free space and Rescue. The pointer display is the screen containing the cursor when the command runs.
+- **Settings** includes optional sound, larger menu rows, preview color and opacity. Turn on the floating palette and drag a title bar with Shift held. Release on a preset. The palette uses up to eight pinned layouts, excluding Center and Restore, or a default set. With modifier controls enabled, hold Control and Option while dragging inside the active window to move it, adding Shift before dragging to resize. Release the modifiers before the mouse button to cancel. These gestures take precedence over the corresponding clicks in the focused window.
+- **Integrations** include [Apple Shortcuts, CLI and launcher examples](Integrations/README.md).
+
+Apps may enforce minimum sizes. Exact-placement counts reflect the frame read back from the app. Some windows, including those on other Spaces, may be reported differently by different applications. Refresh the selection after changing displays. Hidden, minimized and full-screen windows are skipped by group commands. A rescued window remains on a reachable display when its old screen is disconnected.
 
 ## Studio
 
@@ -50,7 +65,9 @@ Undo keeps up to 30 arrangements in memory until quit. Restore returns the focus
 
 Choose Settings in the menu to enable startup at login, turn hover previews on or off, or set 0–32 points of spacing. Gaps take effect on the next snap. Login starts disabled. macOS may ask you to approve the login item.
 
-<img src="docs/settings.png" width="560" alt="Settings for startup, hover previews and spacing">
+At the bottom of Settings, More apps by the developer lists compatible Mac apps. Capture Plus requires macOS 14 or later. Ironstride and Crosscut require macOS 15 or later on Apple silicon. Selecting an app opens its App Store page. The last row, Developer's Discord, opens the OpenTile community for suggestions and help.
+
+<img src="docs/settings.png" width="560" alt="Startup, layout and appearance settings">
 
 ## Build and try
 
@@ -79,7 +96,7 @@ For bugs include macOS version, app, display arrangement, and steps to reproduce
 
 ## Picker and workspaces
 
-Press Control–Option–Space while the target window is focused, or select Layout picker in the menu. Scroll for columns, sixths and window actions. The picker remembers the window that was active when it opened. Escape closes it.
+Click the menu bar icon for a single column of commands with blue placement diagrams. Expand Window actions, Columns, Sixths or Custom zones in place. Scroll on smaller displays. Press Control–Option–Space for the larger visual picker or right-click the menu bar icon for the native command menu. The picker remembers the window that was active when it opened. Escape closes it.
 
 | Additional shortcut | Action |
 | --- | --- |

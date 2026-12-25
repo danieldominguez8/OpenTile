@@ -30,6 +30,7 @@ struct Window {
     return r
   }
   func move(_ rect: CGRect, within bounds: CGRect? = nil) {
+    guard !rect.isEmpty else { return }
     var r = rect
     let sizeValue = AXValueCreate(.cgSize, &r.size)!
     AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, sizeValue)
@@ -62,8 +63,9 @@ func convert(_ r: CGRect) -> CGRect {
 }
 
 final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
-  let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+  lazy var item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
   let menu = NSMenu()
+  let column = NSPopover()
   let permission = NSMenuItem(
     title: tr("Allow Accessibility…"), action: #selector(authorize), keyEquivalent: "")
   let toggle = NSMenuItem(
@@ -76,6 +78,14 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var captured: Window?
   var hovering: Tile?
   var undoStack: [[(Window, CGRect)]] = []
+  var commandTargets: [Placement]?
+  var arrangementID = UUID()
+  var arrangingApps = Set<String>()
+  var palettePanel: NSPanel?
+  var paletteTiles: [Tile] = []
+  var paletteRects: [CGRect] = []
+  var pointerTap: CFMachPort?
+  var pointerEdit: PointerEdit?
   var timer: Timer?
   var focusTimer: Timer?
   var dimmers: [NSPanel] = []
@@ -92,6 +102,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     defer: false)
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    if CommandLine.arguments.dropFirst().first == "--command" {
+      cli(Array(CommandLine.arguments.dropFirst(2)))
+      return
+    }
     let logo = NSImage(size: NSSize(width: 20, height: 18), flipped: false) { _ in
       NSColor.black.setFill()
       for r in [
@@ -105,7 +119,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     logo.isTemplate = true
     logo.accessibilityDescription = "OpenTile"
     item.button?.image = logo
-    item.menu = menu
+    setupStatusButton()
     menu.delegate = self
     menu.minimumWidth = 262
     permission.target = self
@@ -131,7 +145,15 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return noErr
       }, 1, &spec, nil, nil)
     setupRows()
+    if CommandLine.arguments.contains("--column") {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+        if let button = self.item.button { self.openFromMenuBar(button) }
+      }
+    }
     setupAutomation()
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(configurePointer),
+      name: Notification.Name("OpenTilePointerChanged"), object: nil)
     #if canImport(Sparkle)
       _ = updater
     #endif
@@ -168,7 +190,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     ).target = self
     updateAccess()
     #if !DEBUG
-      if !prefs.bool(forKey: "welcomed") && !CommandLine.arguments.contains("--picker") {
+      if !AXIsProcessTrusted() && !prefs.bool(forKey: "welcomed")
+        && !CommandLine.arguments.contains("--picker")
+      {
         DispatchQueue.main.async { self.welcome() }
       }
     #endif
@@ -182,14 +206,17 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let allowed = AXIsProcessTrusted()
     guard trusted != allowed else { return }
     trusted = allowed
+    configurePointer()
     UserDefaults.standard.set(allowed, forKey: "lastAccessCheck")
     permission.isHidden = allowed
     permission.image = NSImage(systemSymbolName: "lock.open", accessibilityDescription: nil)
     permission.title = allowed ? tr("Window control enabled") : tr("Enable window control…")
     permission.action = allowed ? nil : #selector(authorize)
-    item.button?.toolTip = "OpenTile — " + permission.title
+    item.button?.toolTip = allowed ? tr("OpenTile · Right-click for menu") : permission.title
     if !allowed {
       assistTask?.cancel()
+      cancelArrangement()
+      hidePalette()
       clearFocus()
       drag = nil
       pending = nil
@@ -202,6 +229,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
   @objc func selectTile(_ sender: NSMenuItem) { performTile(sender.tag) }
   func performTile(_ index: Int, shortcut: Bool = false) {
+    guard bindings.indices.contains(index) else { return }
+    interruptComposition()
+    let fromColumn = column.isShown
+    if fromColumn { column.close() }
     assistTask?.cancel()
     if !dimmers.isEmpty {
       clearFocus()
@@ -225,7 +256,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
       undoArrangement()
       return
     }
-    guard let window = panel?.isVisible == true ? captured : Window(), let frame = window.frame
+    guard let window = (fromColumn || panel?.isVisible == true) ? captured : Window(),
+      let frame = window.frame
     else {
       NSSound.beep()
       return
@@ -251,9 +283,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
       record([(window, original)])
       remember(window, original)
       window.move(rect, within: convert(screen.visibleFrame))
+      if window.frame != original { snapFeedback() }
     } else if let index {
       record([(window, original)])
-      window.move(history.remove(at: index).1)
+      safeRestore(window, history.remove(at: index).1)
     } else {
       NSSound.beep()
     }
@@ -263,6 +296,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     configureDrag()
   }
   func configureDrag() {
+    hidePalette()
     timer?.invalidate()
     if let monitor = mouseMonitor {
       NSEvent.removeMonitor(monitor)
@@ -279,6 +313,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let self else { return }
         if event.type == .leftMouseDown {
           self.timer?.invalidate()
+          self.hidePalette()
           self.drag = nil
           self.pending = nil
           self.poll()
@@ -297,6 +332,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
   func finishDrag() {
+    if let (window, original, _) = drag, window.frame != original { interruptComposition() }
+    hidePalette()
     if let (window, frame, _) = drag, let (tile, screen) = pending {
       choose(tile, screen, window, frame, shortcut: false)
     } else if let (w, start, _) = drag {
@@ -319,19 +356,29 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     updateDrag(window, start, mouse, point)
   }
+  func dragChoice(_ point: CGPoint, _ screen: NSScreen) -> Tile? {
+    if prefs.bool(forKey: "snapPalette") && NSEvent.modifierFlags.contains(.shift) {
+      return paletteChoice(point, screen: screen)
+    }
+    hidePalette()
+    return Tile.edge(point, in: screen.frame)
+  }
   func updateDrag(_ window: Window, _ start: CGRect, _ mouse: CGPoint, _ point: CGPoint) {
+    if !arrangingApps.isEmpty, window.frame != start { interruptComposition() }
     let previous = pending
     pending = nil
     defer { if pending == nil && previous != nil { preview.orderOut(nil) } }
     guard toggle.state == .on,
       let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }),
-      let tile = Tile.edge(point, in: screen.frame), let current = window.frame,
+      let current = window.frame,
       current.size == start.size, hypot(current.minX - start.minX, current.minY - start.minY) > 5,
       abs(current.minX - start.minX - point.x + mouse.x) < 20,
+      let tile = dragChoice(point, screen),
       let rect = tile.frame(in: screen.visibleFrame)
     else { return }
     pending = (tile, screen)
     if previous?.0 != tile || previous?.1 != screen {
+      previewStyle()
       preview.setFrame(spaced(rect, in: screen.visibleFrame, gap: gap), display: true)
       preview.orderFrontRegardless()
     }

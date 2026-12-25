@@ -20,11 +20,12 @@ extension Controller {
     if undoStack.count > 30 { undoStack.removeFirst() }
   }
   func undoArrangement() {
+    interruptComposition()
     guard let group = undoStack.popLast() else {
       NSSound.beep()
       return
     }
-    for (window, rect) in group where window.frame != nil { window.move(rect) }
+    for (window, rect) in group where window.frame != nil { safeRestore(window, rect) }
   }
 
   func run(_ action: Action, window: Window, frame: CGRect, screen: NSScreen) {
@@ -99,8 +100,11 @@ extension Controller {
       return
     }
     hovering = tile
+    previewStyle()
     preview.setFrame(convert(rect), display: true)
-    if let panel { preview.order(.below, relativeTo: panel.windowNumber) }
+    if let host = column.isShown ? column.contentViewController?.view.window : panel {
+      preview.order(.below, relativeTo: host.windowNumber)
+    }
   }
   func hideHover() {
     if hovering != nil {

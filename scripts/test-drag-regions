@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+swiftc Tests/DragSmoke/Window.swift -o "$work/OpenTileDragFixture"
+export OPENTILE_DRAG_FIXTURE="$work/OpenTileDragFixture"
+swift test -j 3 --filter 'WithDisposableWindow' | tee "$work/result"
+grep -q "Verified drag placement and undo" "$work/result"
+grep -q "Verified Shift release and single Undo" "$work/result"
+grep -q 'Verified magnetic snap, disabled edge, close recovery and Undo' "$work/result"

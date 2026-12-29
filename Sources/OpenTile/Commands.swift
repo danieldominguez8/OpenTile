@@ -9,6 +9,7 @@ struct CommandFailure: LocalizedError {
 
 extension Controller {
   func execute(_ command: Command, completion: @escaping (Result<String, CommandFailure>) -> Void) {
+    cancelDrag()
     interruptComposition()
     func fail(_ reason: String) { completion(.failure(CommandFailure(reason: tr(reason)))) }
     guard AXIsProcessTrusted() else {

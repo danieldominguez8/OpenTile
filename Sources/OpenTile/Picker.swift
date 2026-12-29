@@ -7,7 +7,16 @@ extension Controller {
   @objc func showSpaces() { show(1) }
   @objc func showSettings() { show(3) }
   @objc func showKeys() { show(2) }
+  @objc func showDragRegions() { editDragRegions(fromSettings: false) }
+  func editDragRegions(fromSettings: Bool, shift: Bool = false) {
+    presentPanel(size: DragRegionEditor.size) {
+      DragRegionEditor(showingShift: shift, fromSettings: fromSettings)
+    }
+  }
   func show(_ tab: Int) {
+    presentPanel(size: NSSize(width: 630, height: 564)) { PickerView(tab: tab) }
+  }
+  private func presentPanel<Content: View>(size: NSSize, content: () -> Content) {
     hideHover()
     clearFocus()
     if column.isShown {
@@ -27,8 +36,8 @@ extension Controller {
     p.isReleasedWhenClosed = false
     p.level = .floating
     p.hidesOnDeactivate = true
-    p.contentView = NSHostingView(rootView: PickerView(tab: tab))
-    p.setContentSize(NSSize(width: 630, height: 564))
+    p.contentView = NSHostingView(rootView: content())
+    p.setContentSize(size)
     p.center()
     panel = p
     NSApp.activate(ignoringOtherApps: true)
@@ -181,7 +190,15 @@ struct PickerView: View {
       } else if tab == 2 {
         shortcuts
       } else {
-        if tab == 5 { ToolsView() } else if tab == 4 { Studio() } else { Preferences() }
+        if tab == 5 {
+          ToolsView()
+        } else if tab == 4 {
+          Studio()
+        } else {
+          Preferences(
+            editDragRegions: { controller.editDragRegions(fromSettings: true) },
+            editShiftLayout: { controller.editDragRegions(fromSettings: true, shift: true) })
+        }
       }
       Spacer(minLength: 0)
       if !message.isEmpty { Text(message).foregroundStyle(.secondary) }

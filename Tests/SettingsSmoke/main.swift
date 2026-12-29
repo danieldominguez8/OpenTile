@@ -26,9 +26,9 @@ let content = Preferences(otherApps: expected)
       return .handled
     }
   )
-  .frame(width: 550, height: 760)
+  .frame(width: 550, height: 1200)
 let panel = NSWindow(
-  contentRect: CGRect(x: 0, y: 0, width: 550, height: 760), styleMask: .titled, backing: .buffered,
+  contentRect: CGRect(x: 0, y: 0, width: 550, height: 1200), styleMask: .titled, backing: .buffered,
   defer: false)
 panel.contentView = NSHostingView(rootView: content)
 

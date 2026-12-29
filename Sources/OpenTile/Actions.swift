@@ -16,10 +16,14 @@ extension Controller {
 
   func record(_ group: [(Window, CGRect)]) {
     guard !group.isEmpty else { return }
+    if !pendingSizeRestores.isEmpty {
+      for (window, _) in group { if let pid = window.process { pendingSizeRestores[pid] = nil } }
+    }
     undoStack.append(group)
     if undoStack.count > 30 { undoStack.removeFirst() }
   }
   func undoArrangement() {
+    cancelDrag()
     interruptComposition()
     guard let group = undoStack.popLast() else {
       NSSound.beep()
@@ -42,7 +46,9 @@ extension Controller {
         screens[(i + (action == .next ? 1 : screens.count - 1)) % screens.count].visibleFrame)
       record([(window, frame)])
       remember(window, frame)
-      window.move(transferred(frame, from: convert(screen.visibleFrame), to: dest), within: dest)
+      let moved = transferred(frame, from: convert(screen.visibleFrame), to: dest)
+      window.move(moved, within: dest)
+      trackPlacement(window, requested: moved)
     case .swap:
       let candidates = windows().compactMap { _, w -> (Window, CGRect, CGFloat)? in
         guard !CFEqual(w.element, window.element), let other = w.frame, screenFor(other) == screen,
@@ -66,26 +72,23 @@ extension Controller {
       let bounds = convert(screen.visibleFrame)
       other.move(frame, within: bounds)
       window.move(rect, within: bounds)
+      trackPlacement(other, requested: frame)
+      trackPlacement(window, requested: rect)
     case .undo: undoArrangement()
     case .focusMode: focus(window, screen, frame)
     case .zone1, .zone2, .zone3:
-      let b = convert(screen.visibleFrame)
-      let zone = savedZones()[action.rawValue - Action.zone1.rawValue]
-      remember(window, frame)
-      record([(window, frame)])
-      window.move(spaced(zone.frame(in: b), in: b, gap: gap), within: b)
+      let zone = DragDestination.zone(action.rawValue - Action.zone1.rawValue + 1)
+      if let rect = zone.frame(
+        in: convert(screen.visibleFrame), original: frame, zones: savedZones(), gap: gap)
+      {
+        commitPlacement(rect, on: screen, window: window, original: frame, feedback: false)
+      }
     }
   }
 
   func target(_ tile: Tile, _ screen: NSScreen, _ frame: CGRect) -> CGRect? {
-    let bounds = convert(screen.visibleFrame)
-    if tile == .center {
-      return CGRect(
-        x: floor(bounds.midX - frame.width / 2), y: floor(bounds.midY - frame.height / 2),
-        width: frame.width, height: frame.height)
-    }
-    guard let rect = tile.frame(in: screen.visibleFrame) else { return nil }
-    return convert(spaced(rect, in: screen.visibleFrame, gap: gap))
+    DragDestination.tile(tile).frame(
+      in: convert(screen.visibleFrame), original: frame, zones: [], gap: gap)
   }
   func hover(_ tile: Tile, active: Bool) {
     if !active {

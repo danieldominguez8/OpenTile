@@ -3,16 +3,23 @@ import SwiftUI
 
 struct Preferences: View {
   var otherApps = MoreApp.current
+  var editDragRegions: () -> Void = {}
+  var editShiftLayout: () -> Void = {}
+  @AppStorage("neighborSnap") var magnet = false
+  @AppStorage("rememberAppSize") var memory = false
+  @AppStorage("fillClosedTile") var expand = false
   @AppStorage("gap") var gap = 0
   @AppStorage("disableHover") var disabled = false
   @State var status = SMAppService.mainApp.status
   @State var error = ""
   @AppStorage("pointerControls") var pointerControls = false
-  @AppStorage("snapPalette") var palette = false
   @AppStorage("roomyMenu") var roomy = false
   @AppStorage("snapSound") var sound = false
   @AppStorage("previewColor") var color = 0
   @AppStorage("previewOpacity") var opacity = 0.28
+  func invalidateSizeWrites() {
+    NotificationCenter.default.post(name: Notification.Name("OpenTileResetSizeWrites"), object: nil)
+  }
   var body: some View {
     Form {
       Section("Startup") {
@@ -40,6 +47,8 @@ struct Preferences: View {
         UpdateOptions()
       #endif
       Section("Layout") {
+        Button("Drag regions…", action: editDragRegions)
+          .accessibilityIdentifier("settings.dragRegions")
         Toggle(
           "Preview layouts on hover", isOn: Binding(get: { !disabled }, set: { disabled = !$0 }))
         HStack {
@@ -52,6 +61,30 @@ struct Preferences: View {
           "Spacing applies when you next tile a window. Center and Restore keep the original size."
         ).foregroundStyle(.secondary)
       }
+      Section("Smart windows") {
+        Toggle("Snap to nearby windows", isOn: $magnet)
+          .accessibilityIdentifier("settings.neighbors")
+        Text("Drag within 12 points of a window to align its edges. Your gap is preserved.").font(
+          .callout
+        ).foregroundStyle(.secondary)
+        Toggle("Fill space when a tile closes", isOn: $expand)
+          .accessibilityIdentifier("settings.expand")
+        Text("When two arranged windows share a full edge, closing one can expand the other.").font(
+          .callout
+        ).foregroundStyle(.secondary)
+        Toggle("Remember sizes by app", isOn: $memory)
+          .accessibilityIdentifier("settings.memory")
+        Text(
+          "Restore the last size set by OpenTile on launch. App rules and Composer take priority."
+        ).font(.callout).foregroundStyle(.secondary)
+        Button("Forget saved sizes") {
+          UserDefaults.standard.removeObject(forKey: "appSizes")
+          invalidateSizeWrites()
+        }
+      }.onChange(of: expand) { _ in
+        NotificationCenter.default.post(
+          name: Notification.Name("OpenTileResetNeighbors"), object: nil)
+      }.onChange(of: memory) { _ in invalidateSizeWrites() }
       Section("Appearance") {
         Toggle("Larger menu rows", isOn: $roomy)
         Toggle("Play a sound after arranging", isOn: $sound)
@@ -65,9 +98,10 @@ struct Preferences: View {
         Slider(value: $opacity, in: 0.1...0.7, step: 0.05) { Text("Preview opacity") }
       }
       Section("Mouse controls") {
-        Toggle("Floating palette", isOn: $palette)
+        Button("Shift while dragging…", action: editShiftLayout)
+          .accessibilityIdentifier("settings.shiftDrag")
         Text(
-          "With drag snapping enabled, hold Shift while dragging a title bar. Release over a layout to apply it."
+          "Choose a region layout, the floating palette, or turn off Shift actions."
         ).font(.callout).foregroundStyle(.secondary)
         Toggle("Move or resize with modifiers", isOn: $pointerControls)
           .onChange(of: pointerControls) { _ in

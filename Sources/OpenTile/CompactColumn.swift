@@ -1,16 +1,20 @@
 import Layout
 import SwiftUI
 
-private struct MiniLayout: View {
+struct MiniLayout: View {
   let tile: Tile?
   let zone: Zone?
+  var selected = false
   var body: some View {
     let box = CGRect(x: 2, y: 2, width: 20, height: 12)
     let area = zone?.frame(in: box) ?? tile?.frame(in: box) ?? box
     ZStack {
-      RoundedRectangle(cornerRadius: 3).strokeBorder(Color.blue.opacity(0.65), lineWidth: 1)
+      RoundedRectangle(cornerRadius: 3)
+        .strokeBorder((selected ? Color.white : .blue).opacity(0.65), lineWidth: 1)
       RoundedRectangle(cornerRadius: 1.3).fill(
-        LinearGradient(colors: [.cyan, .blue], startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(
+          colors: selected ? [.white, .white] : [.cyan, .blue],
+          startPoint: .topLeading, endPoint: .bottomTrailing)
       )
       .frame(width: max(2, area.width), height: max(2, area.height))
       .position(x: area.midX, y: zone == nil ? 16 - area.midY : area.midY)
@@ -140,6 +144,9 @@ struct CompactColumn: View {
             ColumnRow(
               title: tr("Layout picker…"), symbol: "square.grid.2x2", hint: key(Tile.allCases.count)
             ) { controller.showPicker() }
+            ColumnRow(title: tr("Drag regions…"), symbol: "rectangle.dashed") {
+              controller.showDragRegions()
+            }
             ColumnRow(title: tr("Tools"), symbol: "wand.and.stars") { controller.showTools() }
             if !order.favorites.isEmpty {
               divider

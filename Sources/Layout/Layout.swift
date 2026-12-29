@@ -84,19 +84,7 @@ public enum Tile: String, CaseIterable {
   }
 
   public static func edge(_ p: CGPoint, in r: CGRect) -> Tile? {
-    let x = p.x - r.minX
-    let y = p.y - r.minY
-    guard x >= 0, y >= 0, x <= r.width, y <= r.height else { return nil }
-    let right = r.width - x
-    let top = r.height - y
-    guard min(x, right, y, top) <= 6 else { return nil }
-    if min(x, right) <= 48 && min(y, top) <= 48 {
-      if x < right { return y < top ? .sw : .nw }
-      return y < top ? .se : .ne
-    }
-    if x <= 6 { return .left }
-    if right <= 6 { return .right }
-    return top <= 6 ? .fill : .bottom
+    DragRegions().region(at: p, in: r)?.defaultTile
   }
 }
 

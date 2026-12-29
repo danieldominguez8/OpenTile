@@ -17,6 +17,7 @@ extension Controller {
     NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
   }
   func safeRestore(_ window: Window, _ frame: CGRect) {
+    watched.removeAll { CFEqual($0.window.element, window.element) }
     if Arrange.lost(frame, on: NSScreen.screens.map { convert($0.visibleFrame) }),
       let screen = pointerDisplay
     {
@@ -44,6 +45,7 @@ extension Controller {
         original.append((w, before))
         remember(w, before)
       }
+      trackPlacement(w, requested: r)
       if after == r { exact += 1 }
     }
     record(original)
@@ -120,6 +122,7 @@ extension Controller {
       + (count < total ? " · " + tr("Some apps limit resizing.") : "")
   }
   func quick(_ command: Command) {
+    cancelDrag()
     interruptComposition()
     let w = column.isShown || panel?.isVisible == true ? captured : Window()
     column.close()

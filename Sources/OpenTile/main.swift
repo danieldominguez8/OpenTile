@@ -29,7 +29,10 @@ struct Window {
     else { return nil }
     return r
   }
-  func move(_ rect: CGRect, within bounds: CGRect? = nil) {
+  func move(
+    _ rect: CGRect, within bounds: CGRect? = nil, silent: Bool = false,
+    refit: @escaping () -> Bool = { true }
+  ) {
     guard !rect.isEmpty else { return }
     var r = rect
     let sizeValue = AXValueCreate(.cgSize, &r.size)!
@@ -41,13 +44,13 @@ struct Window {
     let result = AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, pos)
     AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, sizeValue)
     guard result == .success else {
-      NSSound.beep()
+      if !silent { NSSound.beep() }
       return
     }
     guard let bounds else { return }
     // Some apps apply their size constraint after the AX setter returns.
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-      guard NSEvent.pressedMouseButtons == 0, let actual = self.frame,
+      guard refit(), NSEvent.pressedMouseButtons == 0, let actual = self.frame,
         abs(actual.minX - r.minX) < 2, abs(actual.minY - r.minY) < 2
       else { return }
       var point = fittedOrigin(rect, actual: actual.size, bounds: bounds)
@@ -87,6 +90,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var pointerTap: CFMachPort?
   var pointerEdit: PointerEdit?
   var timer: Timer?
+  var remainingDragChecks = 0
   var focusTimer: Timer?
   var dimmers: [NSPanel] = []
   var displayKey = ""
@@ -95,8 +99,42 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var lastCycle: (Tile, Window, TimeInterval)?
   var cycleStep = 0
   var mouseMonitor: Any?
+  // A window may gain focus after mouse-down. Retry only during the same active gesture.
+  var trackingDrag = false
   var drag: (Window, CGRect, CGPoint)?
-  var pending: (Tile, NSScreen)?
+  var pending: DragPlacement?
+  var shiftSession: ShiftSession?
+  var lastShiftMotion: CGPoint?
+  var shiftReleasePoint: CGPoint?
+  var shiftLayout: ShiftLayout
+  var shiftRefit: UUID?
+  var focusedDragWindow: () -> Window? = { Window() }
+  var readDragInput: () -> (point: CGPoint, down: Bool, shift: Bool) = {
+    (
+      NSEvent.mouseLocation, NSEvent.pressedMouseButtons & 1 != 0,
+      NSEvent.modifierFlags.contains(.shift)
+    )
+  }
+  let dragPreferences: UserDefaults
+  var dragRegions: DragRegions
+  init(dragPreferences: UserDefaults = .standard) {
+    self.dragPreferences = dragPreferences
+    shiftLayout = ShiftLayout(data: dragPreferences.data(forKey: Self.shiftLayoutKey))
+    if let saved = dragPreferences.object(forKey: Controller.dragRegionsKey) {
+      dragRegions = DragRegions(raw: saved as? String ?? "")
+    } else {
+      dragRegions = DragRegions(legacyRaw: dragPreferences.string(forKey: "dragRegions.v1") ?? "")
+    }
+    super.init()
+  }
+  var visibleInventory: () -> [VisibleWindow] = VisibleWindow.current
+  var pendingSizeRestores: [pid_t: UUID] = [:]
+  var sizeEpoch = UUID()
+  var trackingEpoch = UUID()
+  var watched: [WatchedTile] = []
+  var lastNeighborSample: TimeInterval = 0
+  var neighborSnapshot: [VisibleWindow]?
+  var dragZones: [Zone]?
   let preview = NSPanel(
     contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
     defer: false)
@@ -152,19 +190,43 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     setupAutomation()
     NotificationCenter.default.addObserver(
+      self, selector: #selector(resetSizeWrites),
+      name: Notification.Name("OpenTileResetSizeWrites"), object: nil)
+    NSWorkspace.shared.notificationCenter.addObserver(
+      self, selector: #selector(tileAppQuit(_:)),
+      name: NSWorkspace.didTerminateApplicationNotification, object: nil)
+    NSWorkspace.shared.notificationCenter.addObserver(
+      self, selector: #selector(resetNeighbors), name: NSWorkspace.activeSpaceDidChangeNotification,
+      object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(resetNeighbors), name: Notification.Name("OpenTileResetNeighbors"),
+      object: nil)
+    NotificationCenter.default.addObserver(
       self, selector: #selector(configurePointer),
       name: Notification.Name("OpenTilePointerChanged"), object: nil)
     #if canImport(Sparkle)
       _ = updater
     #endif
-    if CommandLine.arguments.contains("--picker") {
+    if CommandLine.arguments.contains("--shift-regions") {
+      DispatchQueue.main.async { self.editDragRegions(fromSettings: false, shift: true) }
+    } else if CommandLine.arguments.contains("--drag-regions") {
+      DispatchQueue.main.async { self.showDragRegions() }
+    } else if CommandLine.arguments.contains("--picker") {
       DispatchQueue.main.async { self.showPicker() }
     }
     #if DEBUG
       if let path = ProcessInfo.processInfo.environment["OPENTILE_RENDER"] {
         DispatchQueue.main.async {
           let tab = Int(ProcessInfo.processInfo.environment["OPENTILE_TAB"] ?? "0") ?? 0
-          if tab == 5 { self.welcome() } else { self.show(tab) }
+          if tab == 7 {
+            self.editDragRegions(fromSettings: false, shift: true)
+          } else if tab == 6 {
+            self.showDragRegions()
+          } else if tab == 5 {
+            self.welcome()
+          } else {
+            self.show(tab)
+          }
           DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) {
             let v = self.panel!.contentView!
             let bitmap = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
@@ -178,6 +240,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     #endif
     menu.addItem(.separator())
     toggle.target = self
+    menu.addItem(
+      withTitle: tr("Drag regions…"), action: #selector(showDragRegions), keyEquivalent: ""
+    ).target = self
     menu.addItem(toggle)
     configureDrag()
     menu.addItem(
@@ -192,6 +257,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     #if !DEBUG
       if !AXIsProcessTrusted() && !prefs.bool(forKey: "welcomed")
         && !CommandLine.arguments.contains("--picker")
+        && !CommandLine.arguments.contains("--drag-regions")
+        && !CommandLine.arguments.contains("--shift-regions")
       {
         DispatchQueue.main.async { self.welcome() }
       }
@@ -214,12 +281,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     permission.action = allowed ? nil : #selector(authorize)
     item.button?.toolTip = allowed ? tr("OpenTile · Right-click for menu") : permission.title
     if !allowed {
+      resetNeighbors()
       assistTask?.cancel()
       cancelArrangement()
-      hidePalette()
+      cancelDrag()
       clearFocus()
-      drag = nil
-      pending = nil
       preview.orderOut(nil)
     }
   }
@@ -230,6 +296,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
   @objc func selectTile(_ sender: NSMenuItem) { performTile(sender.tag) }
   func performTile(_ index: Int, shortcut: Bool = false) {
     guard bindings.indices.contains(index) else { return }
+    cancelDrag()
     interruptComposition()
     let fromColumn = column.isShown
     if fromColumn { column.close() }
@@ -277,13 +344,20 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     return NSScreen.screens.max(by: { area($0) < area($1) })
   }
+  func commitPlacement(
+    _ rect: CGRect, on screen: NSScreen, window: Window, original: CGRect, feedback: Bool = true,
+    refit: @escaping () -> Bool = { true }
+  ) {
+    record([(window, original)])
+    remember(window, original)
+    window.move(rect, within: convert(screen.visibleFrame), refit: refit)
+    trackPlacement(window, requested: rect)
+    if feedback && window.frame != original { snapFeedback() }
+  }
   func apply(_ tile: Tile, _ screen: NSScreen, _ window: Window, _ original: CGRect) {
     let index = history.firstIndex { CFEqual($0.0.element, window.element) }
     if let rect = target(tile, screen, original) {
-      record([(window, original)])
-      remember(window, original)
-      window.move(rect, within: convert(screen.visibleFrame))
-      if window.frame != original { snapFeedback() }
+      commitPlacement(rect, on: screen, window: window, original: original)
     } else if let index {
       record([(window, original)])
       safeRestore(window, history.remove(at: index).1)
@@ -292,95 +366,87 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
   @objc func changeDrag() {
-    UserDefaults.standard.set(toggle.state == .on, forKey: "disableDrag")
+    setDragEnabled(toggle.state != .on)
+  }
+  func setDragEnabled(_ enabled: Bool) {
+    dragPreferences.set(!enabled, forKey: "disableDrag")
     configureDrag()
   }
   func configureDrag() {
-    hidePalette()
-    timer?.invalidate()
+    cancelDrag()
     if let monitor = mouseMonitor {
       NSEvent.removeMonitor(monitor)
       mouseMonitor = nil
     }
-    drag = nil
-    pending = nil
     preview.orderOut(nil)
-    toggle.state = UserDefaults.standard.bool(forKey: "disableDrag") ? .off : .on
-    if toggle.state == .on || UserDefaults.standard.bool(forKey: "linked") {
+    toggle.state = dragPreferences.bool(forKey: "disableDrag") ? .off : .on
+    if toggle.state == .on || dragPreferences.bool(forKey: "linked") {
       mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [
         .leftMouseDown, .leftMouseDragged, .leftMouseUp,
       ]) { [weak self] event in
-        guard let self else { return }
-        if event.type == .leftMouseDown {
-          self.timer?.invalidate()
-          self.hidePalette()
-          self.drag = nil
-          self.pending = nil
-          self.poll()
-        } else if event.type == .leftMouseUp {
-          self.timer?.invalidate()
-          if let (w, original, mouse) = self.drag {
-            self.updateDrag(w, original, mouse, NSEvent.mouseLocation)
-          }
-          self.finishDrag()
-        } else if self.timer?.isValid != true {
-          self.timer = Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: false) {
-            [weak self] _ in self?.poll()
-          }
-        }
+        self?.handleDragEvent(event)
       }
     }
   }
-  func finishDrag() {
-    if let (window, original, _) = drag, window.frame != original { interruptComposition() }
-    hidePalette()
-    if let (window, frame, _) = drag, let (tile, screen) = pending {
-      choose(tile, screen, window, frame, shortcut: false)
-    } else if let (w, start, _) = drag {
-      resizeNeighbors(w, start)
+  func handleDragEvent(_ event: NSEvent) {
+    if event.type == .leftMouseDown {
+      cancelDrag()
+      trackingDrag = true
+      poll()
+    } else if event.type == .leftMouseUp {
+      timer?.invalidate()
+      finishDrag(event)
+    } else if event.type == .leftMouseDragged, trackingDrag, shiftSession?.locked == nil {
+      // Motion events may arrive and finish between preview ticks. Remember
+      // Shift intent here, but still require a real window move before placing.
+      if let (_, _, mouse) = drag, toggle.state == .on, pointerEdit == nil, shiftMode == .regions,
+        shiftReleasePoint == nil
+      {
+        if event.modifierFlags.contains(.shift) {
+          let point = screenPoint(of: event)
+          if shiftSession?.choosing == true || Self.dragMoved(from: mouse, to: point) {
+            lastShiftMotion = point
+          } else {
+            lastShiftMotion = nil
+          }
+        } else if let lastShiftMotion {
+          shiftReleasePoint = lastShiftMotion
+        }
+      }
+      remainingDragChecks = 6
+      scheduleDragCheck()
     }
-    if pending != nil { preview.orderOut(nil) }
-    drag = nil
-    pending = nil
   }
-  func poll() {
-    guard NSEvent.pressedMouseButtons & 1 != 0 else { return }
-    let point = NSEvent.mouseLocation
+  private func scheduleDragCheck() {
+    guard timer?.isValid != true else { return }
+    timer = Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: false) {
+      [weak self] timer in
+      guard let self, self.timer === timer else { return }
+      self.timer = nil
+      self.poll()
+    }
+  }
+  private func poll() {
+    let input = readDragInput()
+    guard trackingDrag, input.down else { return }
+    let point = input.point
     guard let (window, start, mouse) = drag else {
-      if trusted == true, let w = Window(), let frame = w.frame,
+      if trusted == true, let w = focusedDragWindow(), let frame = w.frame,
         convert(frame).insetBy(dx: -6, dy: -6).contains(point)
       {
         drag = (w, frame, point)
       }
       return
     }
-    updateDrag(window, start, mouse, point)
-  }
-  func dragChoice(_ point: CGPoint, _ screen: NSScreen) -> Tile? {
-    if prefs.bool(forKey: "snapPalette") && NSEvent.modifierFlags.contains(.shift) {
-      return paletteChoice(point, screen: screen)
-    }
-    hidePalette()
-    return Tile.edge(point, in: screen.frame)
-  }
-  func updateDrag(_ window: Window, _ start: CGRect, _ mouse: CGPoint, _ point: CGPoint) {
-    if !arrangingApps.isEmpty, window.frame != start { interruptComposition() }
-    let previous = pending
-    pending = nil
-    defer { if pending == nil && previous != nil { preview.orderOut(nil) } }
-    guard toggle.state == .on,
-      let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }),
-      let current = window.frame,
-      current.size == start.size, hypot(current.minX - start.minX, current.minY - start.minY) > 5,
-      abs(current.minX - start.minX - point.x + mouse.x) < 20,
-      let tile = dragChoice(point, screen),
-      let rect = tile.frame(in: screen.visibleFrame)
-    else { return }
-    pending = (tile, screen)
-    if previous?.0 != tile || previous?.1 != screen {
-      previewStyle()
-      preview.setFrame(spaced(rect, in: screen.visibleFrame, gap: gap), display: true)
-      preview.orderFrontRegardless()
+    updateDrag(window, start, mouse, point, shift: input.shift)
+    // An app can report its old frame just after the last mouse movement.
+    // Recheck for at most 200 ms, without starting Shift observation on a click.
+    if trackingDrag, remainingDragChecks > 0, shiftSession == nil,
+      toggle.state == .on, pointerEdit == nil, shiftMode == .regions,
+      Self.dragMoved(from: mouse, to: point)
+    {
+      remainingDragChecks -= 1
+      scheduleDragCheck()
     }
   }
 }

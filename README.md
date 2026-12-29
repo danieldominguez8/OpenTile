@@ -4,7 +4,7 @@
 
 Free MIT-licensed menu bar window manager for macOS 13+. No account or analytics. Window management works offline. Optional Sparkle update checks use GitHub.
 
-[Download OpenTile 1.7 for Mac](https://github.com/danieldominguez8/OpenTile/releases/download/v1.7.0/OpenTile-1.7.0.dmg) · [Website](https://danieldominguez8.github.io/OpenTile/) · [Privacy and distribution](docs/distribution.md) · [Roadmap](https://github.com/danieldominguez8/OpenTile/milestones)
+[Download OpenTile 1.8 for Mac](https://github.com/danieldominguez8/OpenTile/releases/download/v1.8.0/OpenTile-1.8.0.dmg) · [Website](https://danieldominguez8.github.io/OpenTile/) · [Privacy and distribution](docs/distribution.md) · [Roadmap](https://github.com/danieldominguez8/OpenTile/milestones)
 
 Open the notarized DMG, drag OpenTile to Applications and launch it. Use Getting started in the menu to review Accessibility permission. If upgrading from a development build, quit the old copy first. Renew window control access in System Settings if needed.
 
@@ -23,7 +23,19 @@ brew install --cask danieldominguez8/opentile/opentile
 
 Skip the trust command on versions of Homebrew that do not offer it.
 
-## New in 1.7
+## New in 1.8
+
+Open **Drag regions…** to customize the eight trigger areas around the screen and the adjustable Shift overlay. Hold Shift while dragging a title bar and release Shift or the mouse over a region. [Try it on the website](https://danieldominguez8.github.io/OpenTile/) or see the [gesture guide](#drag-regions).
+
+<img src="docs/shift.png" alt="OpenTile Shift layout editor with adjustable dividers" width="580">
+
+Three optional features in **Settings → Smart windows** start off. Enable only the ones you want.
+
+- **Snap to nearby windows** aligns the dragged window with an adjacent on-screen window within 12 points of the desired gap. Drag snapping must be on. Shift actions and edge regions take priority. Disabled edges stay disabled.
+- **Fill space when a tile closes** can expand a remaining window over the combined area of two OpenTile placements sharing a full edge. This applies to recently arranged windows in the same session and visible workspace, when macOS reports closure and there is one unambiguous neighbor. Use Undo to undo the resize. Moving, resizing or minimizing a tile can break the pairing.
+- **Remember sizes by app** saves the width and height of an exact OpenTile placement on this Mac. It applies to the first eligible window on the next app launch. Explicit placement rules and Composer take priority. Use **Forget saved sizes** to clear stored dimensions.
+
+## Window tools
 
 <img src="docs/composer.png" width="560" alt="Composer preview of three example apps in a main window and side stack">
 
@@ -33,7 +45,7 @@ Open **Tools** from the compact blue menu or the picker. The original layout sho
 - **Arrange** lets you select windows, split them into rows, columns, a grid, a main window with a stack, or your three custom zones. Choose the destination, send selected windows to it or rotate across screens. Undo reverses a batch. Rescue returns windows whose title bars are out of reach. Fill free space fits the active window into the largest available rectangle.
 - **Composer** saves a named layout for two to six distinct applications. Start with the first app in the main slot. Move apps up to reorder. Enable Launch missing apps to open them when applying the layout. It uses the first eligible window per app. Custom layouts save a snapshot of up to three Studio zones.
 - **Window actions** includes Gather windows, Move to pointer display, Fill free space and Rescue. The pointer display is the screen containing the cursor when the command runs.
-- **Settings** includes optional sound, larger menu rows, preview color and opacity. Turn on the floating palette and drag a title bar with Shift held. Release on a preset. The palette uses up to eight pinned layouts, excluding Center and Restore, or a default set. With modifier controls enabled, hold Control and Option while dragging inside the active window to move it, adding Shift before dragging to resize. Release the modifiers before the mouse button to cancel. These gestures take precedence over the corresponding clicks in the focused window.
+- **Settings** includes optional sound, larger menu rows, preview color and opacity. With modifier controls enabled, hold Control and Option while dragging inside the active window to move it, adding Shift before dragging to resize. Release the modifiers before the mouse button to cancel. These gestures take precedence over the corresponding clicks in the focused window.
 - **Integrations** include [Apple Shortcuts, CLI and launcher examples](Integrations/README.md).
 
 Apps may enforce minimum sizes. Exact-placement counts reflect the frame read back from the app. Some windows, including those on other Spaces, may be reported differently by different applications. Refresh the selection after changing displays. Hidden, minimized and full-screen windows are skipped by group commands. A rescued window remains on a reachable display when its old screen is disconnected.
@@ -86,13 +98,43 @@ Try a resizable Finder window. Hold Control and Option together with the followi
 | Return | Maximize within usable screen |
 | Delete | Restore geometry from before the first snap |
 
-Drag a title bar to a side, corner, top (maximize), or bottom (lower half). Release when the preview appears. Use the split rectangle menu to disable drag snapping if it conflicts with macOS tiling. Quit other window managers while testing. Shortcuts marked unavailable are still accessible from the menu.
+## Drag regions
+
+Choose **Drag regions…** from the menu bar or **Settings → Layout**. **Snap when dragging** turns both edge snapping and Shift actions on or off. Your choices are saved on this Mac.
+
+### Shift overlay
+
+1. Drag a window by its title bar and hold **Shift**. Four light-blue regions appear on the display under the pointer.
+2. Move the pointer into a region. A brighter border shows where the window will land.
+3. **Release Shift** to snap immediately, even if you are still holding the mouse. Then release the mouse. Releasing the mouse first while Shift is held also works. Press **Control–Option–Shift–Z** to undo the move.
+
+Open **Drag regions… → ⇧ Shift** to pick a layout. Start with four quarters, two or three columns or rows, six sections, or one large pane beside two stacked panes. Drag a blue handle or use the percentage controls to move the dividing lines. **Reset dividers** restores the selected preset’s proportions. Choosing another preset starts with its default proportions. Your active layout scales to each display’s usable area and respects the window gap.
+
+**Shift action** also offers **Floating palette** and **Off**. The palette shows up to eight pinned layouts, excluding Center and Restore, or a default set. Hold Shift while dragging and release the mouse over a preset. Existing palette users keep that selection. Choose **Show regions** to use the overlay. Turning off the Shift action leaves regular edge snapping available.
+
+### Edges
+
+Each display has three equal sections along the top edge, three along the bottom and one on each side. Drag a window by its title bar until the pointer reaches a section. Release to apply the preview, or move away to cancel.
+
+| Edge | Left third | Center third | Right third |
+| --- | --- | --- | --- |
+| Top | Left two-thirds | Maximize | Right two-thirds |
+| Bottom | Full-height left third | Full-height center third | Full-height right third |
+
+The left and right sides snap to their respective halves. For example, drop a window one quarter of the way across the bottom edge to put it in the left column. Drop it on the left side just above the bottom strip to fill the left half. Top and bottom sections take priority where they meet the sides, even if a section is disabled.
+
+- Select a region in the diagram or under **Drag to**, then choose **Snap to**. Each region can use a preset, one of three Studio zones, or **Don’t snap**. The blue icons show where the window will land. Changes save immediately and apply to every display.
+- **Edge depth** controls how close the pointer must get to that section of the screen edge, from 2 to 32 points. Each section starts at 6 points. Your window gap, the Dock, the menu bar and app minimum sizes affect placement.
+- **Reset region** restores the selected action and depth. **Reset all** restores all eight. When upgrading from the local corner-based editor, custom actions transfer to the corresponding sections. Each horizontal edge’s depth carries over to all three sections. Old corner distances are ignored. Actions matching the former defaults follow the new defaults.
+- The Shift overlay and floating palette take precedence over edges when active. Keyboard shortcuts, menu commands and modifier-based move and resize stay independent.
+
+If macOS tiling or another window manager also reacts, try testing with just OpenTile enabled. A disabled OpenTile region cannot turn off macOS tiling on its own.
 
 Restore history stays in memory for up to 100 windows until quit. Minimum window sizes, fullscreen apps and apps with limited Accessibility support may prevent exact placement.
 
 ## [Contribute](CONTRIBUTING.md)
 
-For bugs include macOS version, app, display arrangement, and steps to reproduce. Please omit private window contents. Contributions that improve keyboard accessibility, localization and multi-display handling are welcome. Run the tests and try a snap and restore in Finder before submitting changes.
+For bugs include macOS version, app, display arrangement, and steps to reproduce. Please omit private window contents. Contributions that improve keyboard accessibility, localization and multi-display handling are welcome. Run the tests and try a snap and restore in Finder before submitting changes. For drag changes, run `scripts/test-drag-regions` from an Accessibility-authorized terminal. It uses a disposable window to check preview, release and undo.
 
 ## Picker and workspaces
 

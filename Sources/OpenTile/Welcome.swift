@@ -42,12 +42,7 @@ struct Welcome: View {
         ).foregroundStyle(.secondary)
         HStack {
           Button("Done") { finish() }.keyboardShortcut(.cancelAction)
-          Button("Open System Settings") {
-            NSWorkspace.shared.open(
-              URL(
-                string:
-                  "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
-          }
+          WindowControlSettingsButton()
           Button("Request access") { controller.authorize() }.buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
         }
@@ -59,5 +54,15 @@ struct Welcome: View {
   func finish() {
     prefs.set(true, forKey: "welcomed")
     controller.panel?.close()
+  }
+}
+
+struct WindowControlSettingsButton: View {
+  var body: some View {
+    Button("Open System Settings") {
+      NSWorkspace.shared.open(
+        URL(
+          string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+    }
   }
 }

@@ -38,7 +38,9 @@ final class LayoutTests: XCTestCase {
     }
   }
   func testEdges() {
-    XCTAssertEqual(Tile.edge(CGPoint(x: -1200, y: 1050), in: screen), .nw)
+    XCTAssertEqual(Tile.edge(CGPoint(x: -1200, y: 1050), in: screen), .wideLeft)
+    XCTAssertEqual(Tile.edge(CGPoint(x: -1000, y: 250), in: screen), .west)
+    XCTAssertEqual(Tile.edge(CGPoint(x: -250, y: 250), in: screen), .east)
     XCTAssertEqual(Tile.edge(CGPoint(x: -600, y: 1050), in: screen), .fill)
     XCTAssertEqual(Tile.edge(CGPoint(x: -2, y: 600), in: screen), .right)
     XCTAssertNil(Tile.edge(CGPoint(x: -600, y: 600), in: screen))

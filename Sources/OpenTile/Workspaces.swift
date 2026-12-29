@@ -95,9 +95,13 @@ extension Controller {
         let target = linkedFrame(start: start, end: end, neighbor: other, gap: gap),
         bounds.contains(target)
       else { continue }
+      trackPlacement(neighbor, requested: target)
       group.append((neighbor, other))
       neighbor.move(target, within: bounds)
     }
-    if group.count > 1 { record(group) }
+    if group.count > 1 {
+      trackPlacement(w, requested: end)
+      record(group)
+    }
   }
 }

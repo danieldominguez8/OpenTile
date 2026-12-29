@@ -50,7 +50,7 @@ extension Controller {
           // Suppress only this successful launch, not a later relaunch of the same app.
           if error == nil, let launched, let started = launched.launchDate,
             launched.bundleIdentifier == bundle,
-            prefs.string(forKey: "rule." + bundle) != nil
+            prefs.string(forKey: "rule." + bundle) != nil || prefs.bool(forKey: "rememberAppSize")
           {
             prefs.set(started, forKey: "composerLaunch." + bundle)
             prefs.synchronize()

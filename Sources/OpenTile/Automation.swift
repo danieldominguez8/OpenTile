@@ -3,8 +3,8 @@ import Layout
 import SwiftUI
 
 let prefs = UserDefaults.standard
-func savedZones() -> [Zone] {
-  guard let data = prefs.data(forKey: "zones"),
+func savedZones(from store: UserDefaults = prefs) -> [Zone] {
+  guard let data = store.data(forKey: "zones"),
     let zones = try? JSONDecoder().decode([Zone].self, from: data), zones.count == 3,
     zones.allSatisfy({ $0.valid })
   else { return Zone.starter }
@@ -27,30 +27,47 @@ extension Controller {
   @objc func launched(_ note: Notification) {
     guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
       let id = app.bundleIdentifier, !arrangingApps.contains(id),
-      let key = prefs.string(forKey: "rule." + id), let tile = Tile(rawValue: key)
+      prefs.string(forKey: "rule." + id) != nil || rememberedSize(id) != nil
     else { return }
+    let pid = app.processIdentifier
+    let token = UUID()
+    pendingSizeRestores[pid] = token
     func arrange(_ attempts: Int) {
+      guard pendingSizeRestores[pid] == token else { return }
+      var retrying = false
+      defer { if !retrying && pendingSizeRestores[pid] == token { pendingSizeRestores[pid] = nil } }
       if let start = prefs.object(forKey: "composerLaunch." + id) as? Date,
         let launched = app.launchDate, ComposerLaunch.covers(start: start, launch: launched)
       {
         return
       }
       guard !arrangingApps.contains(id), !app.isTerminated, AXIsProcessTrusted(),
-        prefs.string(forKey: "rule." + id) == key
+        prefs.string(forKey: "rule." + id) != nil || rememberedSize(id) != nil
       else { return }
       if let window = windows(only: app.processIdentifier).first?.1, let frame = window.frame,
         let screen = screenFor(frame)
       {
-        apply(tile, screen, window, frame)
+        if let key = prefs.string(forKey: "rule." + id), let tile = Tile(rawValue: key) {
+          apply(tile, screen, window, frame)
+        } else if let size = rememberedSize(id),
+          let target = Neighbors.restore(
+            size: size, frame: frame, bounds: convert(screen.visibleFrame)), target != frame
+        {
+          record([(window, frame)])
+          remember(window, frame)
+          window.move(target, within: convert(screen.visibleFrame))
+        }
       } else if attempts > 0 {
+        retrying = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { arrange(attempts - 1) }
       }
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { arrange(6) }
   }
   @objc func displaysChanged() {
+    resetNeighbors()
     clearFocus()
-    hidePalette()
+    cancelDrag()
     interruptComposition()
     NSObject.cancelPreviousPerformRequests(
       withTarget: self, selector: #selector(restoreDisplays), object: nil)
@@ -156,6 +173,10 @@ extension Controller {
     lastCycle = cycle ? (tile, window, now) : nil
     let result = tile.cycled(cycleStep)
     apply(result, screen, window, original)
+    scheduleAssist(result, window: window, screen: screen, cycling: cycle)
+  }
+
+  func scheduleAssist(_ result: Tile, window: Window, screen: NSScreen, cycling cycle: Bool) {
     if prefs.bool(forKey: "assist") && result.opposite != nil {
       assistTask?.cancel()
       let task = DispatchWorkItem { [weak self] in

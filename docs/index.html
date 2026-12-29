@@ -1,25 +1,83 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OpenTile · A free window manager for Mac</title><link rel="icon" href="icon.png">
-<style>
-*{box-sizing:border-box}body{margin:0;font:17px/1.55 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#16294a;background:#f5f8fc}
-main,nav,footer{max-width:1140px;margin:auto;padding:0 5%}nav,footer,.row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}nav{height:92px}nav a:first-child{font-weight:750;color:inherit;font-size:22px;display:flex;align-items:center;gap:7px;margin-right:auto}nav img{width:46px}a{color:#1554ba;text-decoration:none;font-weight:550}a:hover{text-decoration:underline}section{padding:64px 0;border-top:1px solid #cad6e5}header,section{display:grid;grid-template-columns:1fr 1.15fr;gap:48px;align-items:center}header{padding:66px 0 90px}h1,h2{letter-spacing:-.045em;line-height:1.05;margin:14px 0 22px}h1{font-size:clamp(44px,5vw,70px)}h2{font-size:36px}p{color:#435773}small{font-size:13px;color:#526680}strong{color:#1460c4;font-size:13px;letter-spacing:.1em;text-transform:uppercase}.cta,button{display:inline-block;border-radius:12px;background:#145ad1;color:white;border:0;padding:13px 18px;font:600 16px system-ui;cursor:pointer}.cta{margin:8px 0}button{padding:8px 12px;font-size:14px;color:#304669;background:#e5ebf5}button[aria-pressed=true]{background:#153d88;color:white}.desktop{position:relative;aspect-ratio:1.55;border-radius:22px;background:radial-gradient(at 90% 5%,#77f0df,transparent 52%),linear-gradient(145deg,#2e82ef,#152763);box-shadow:0 24px 50px #103b7926;overflow:hidden}.pane{position:absolute;background:#f5fbff;border-radius:10px;padding:10px;overflow:hidden;box-shadow:0 5px 16px #08183833;font-size:clamp(10px,1.15vw,14px);transition:all .32s ease}.pane:before{content:"";display:block;background:#fd655e;border-radius:50%;width:7px;height:7px;box-shadow:11px 0 #ffbe41,22px 0 #36c477;margin-bottom:8px}.pane:after{content:"";display:block;margin:9px 0;height:60%;background:repeating-linear-gradient(#c3dcff 0 5px,transparent 5px 13px)}.pane:nth-child(2):after{background:repeating-linear-gradient(#99e5dd 0 5px,transparent 5px 13px)}.pane:last-child{background:#172b4d;color:white}.pane:last-child:after{opacity:.4}.row{gap:8px;margin:20px 0 8px}video,section img{width:100%;border-radius:18px}footer{padding-top:30px;padding-bottom:44px;font-size:14px}footer span{margin-right:auto}kbd{padding:3px 5px;border:1px solid #bfcde2;border-radius:5px;background:white;font-size:14px}code{overflow-wrap:anywhere} @media(max-width:800px){header,section{grid-template-columns:1fr;gap:24px;padding:35px 0}nav{font-size:14px;gap:10px}section img{max-width:520px}}@media(prefers-reduced-motion:reduce){.pane{transition:none}}
-</style></head><body>
-<nav><a href="./"><img src="icon.png" alt="">OpenTile</a><a href="#tour">Tour</a><a href="#install">Install</a><a href="https://github.com/danieldominguez8/OpenTile">GitHub ↗</a></nav>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenTile for Mac — A free, open-source window manager</title>
+<meta name="description" content="Arrange Mac windows with Shift, keyboard shortcuts or custom snap regions. Free and open source for Apple silicon and Intel.">
+<meta property="og:title" content="OpenTile 1.8 for Mac">
+<meta property="og:description" content="Drag, hold Shift and choose a spot. A free, open-source Mac window manager.">
+<meta property="og:image" content="https://danieldominguez8.github.io/OpenTile/shift.png">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="site.css">
+<script src="demo.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#install">Skip to installation</a>
+<nav class="wrap" aria-label="Main">
+<a class="brand" href="./"><img src="icon.png" alt="" width="46" height="46">OpenTile</a>
+<a href="#features">Features</a><a href="#install">Install</a>
+<a href="https://discord.gg/6Vgu3mZYU6">Discord</a>
+<a class="git" href="https://github.com/danieldominguez8/OpenTile">GitHub ↗</a>
+</nav>
 <main>
-<header><div><strong>Free · Open source · macOS 13+</strong><h1>Give every window its place.</h1><p>Snap windows with a shortcut, draw your own layouts and bring back a workspace when you reconnect a display.</p>
-<a class="cta" href="https://github.com/danieldominguez8/OpenTile/releases/download/v1.7.0/OpenTile-1.7.0.dmg">Download 1.7 for Mac ↓</a><br><small>Apple silicon and Intel · English and Spanish</small></div>
-<div><div class="desktop" role="img" aria-label="Interactive desktop layout"><div class="pane">Editor</div><div class="pane">Notes</div><div class="pane">Terminal</div></div>
-<div class="row" aria-label="Preview a layout"><button>Editor</button><button>Columns</button><button>Stack</button><button>Focus</button></div><small id="desc" aria-live="polite"></small></div></header>
-<section id="tour"><div><h2>Learn one shortcut.</h2><p>Press <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>Space</kbd> to see the picker. Hover to preview, click to apply, or press Escape to leave things as they are.</p><a href="https://github.com/danieldominguez8/OpenTile#window-actions">Browse shortcuts →</a></div>
-<video controls muted playsinline preload="metadata" aria-label="Silent 15-second illustrated tour of halves, thirds, custom zones and workspace restore" src="tour.mp4"></video></section>
-<section><img src="studio.png" width="630" loading="lazy" alt="Studio zone designer with one wide window and two smaller stacked windows"><div><h2>Bring your apps together.</h2><p><b>Layouts</b> divide the screen into halves, thirds or sixths. <b>Zones</b> let you draw your own proportions. <b>Workspaces</b> remember the positions of open windows. <b>Composer</b> launches your chosen apps and places them together.</p><a href="https://github.com/danieldominguez8/OpenTile/blob/main/docs/templates.md">Try community templates →</a></div></section>
-<section id="install"><div><h2>Ready in three steps.</h2><ol><li>Open the DMG and drag OpenTile into Applications.</li><li>Launch it and allow window control in Privacy &amp; Security.</li><li>Select a window and open the picker from the menu bar.</li></ol><a href="https://github.com/danieldominguez8/OpenTile#install-with-homebrew">Install with Homebrew →</a></div>
-<div><h2>Your layouts stay local.</h2><p>OpenTile works offline and has no analytics. Update checks are optional and contact GitHub. You can inspect the code, suggest a layout or report a bug.</p><a href="https://github.com/danieldominguez8/OpenTile/issues">Join the project →</a></div></section>
-</main><footer><span>OpenTile · MIT license</span><a href="https://github.com/danieldominguez8/OpenTile/blob/main/docs/distribution.md">Privacy</a><a href="https://github.com/danieldominguez8/OpenTile/milestones">Roadmap</a></footer>
-<script>
-const layouts=[[[0,0,65,100],[65,0,35,50],[65,50,35,50]],[[0,0,33,100],[33,0,34,100],[67,0,33,100]],[[0,0,100,60],[0,60,50,40],[50,60,50,40]],[[12,9,76,82],[0,0,0,0],[0,0,0,0]]];
-const buttons=document.querySelectorAll('button'),panes=document.querySelectorAll('.pane');
-function show(i){buttons.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===i)));panes.forEach((p,j)=>{let [x,y,w,h]=layouts[i][j];Object.assign(p.style,{left:(2+x*.96)+'%',top:(3+y*.94)+'%',width:Math.max(0,w*.96-1)+'%',height:Math.max(0,h*.94-1.5)+'%',opacity:w?1:0})});document.getElementById('desc').textContent=['One large editor, two stacked tools.','Three columns with room for reference material.','A wide editor above two smaller windows.','A centered window with fewer distractions.'][i]}
-buttons.forEach((b,i)=>b.onclick=()=>show(i));show(0)
-</script></body></html>
+<header class="wrap">
+<div class="copy">
+<a class="eyebrow" href="https://github.com/danieldominguez8/OpenTile/releases/tag/v1.8.0">New in 1.8 <span>Custom drag regions →</span></a>
+<h1>Make room<br>for <em>focus.</em></h1>
+<p>Drag a Mac window, hold <kbd>⇧ Shift</kbd>, then release over a region. OpenTile puts it right where you want it.</p>
+<a class="download" href="https://github.com/danieldominguez8/OpenTile/releases/download/v1.8.0/OpenTile-1.8.0.dmg"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Download for Mac</a>
+<small>Free · macOS 13+ · Apple silicon and Intel</small>
+</div>
+<div class="showcase">
+<div class="desktop" aria-label="Interactive layout preview" role="group">
+<div class="bar"><strong>OpenTile</strong><span>File &nbsp; Edit &nbsp; Window</span><span>◧ &nbsp; ◉ &nbsp; 9:41</span></div>
+<div class="canvas">
+<div class="pane notes"><i></i><span>Notes</span><b>Weekend in Yosemite</b><div class="photo"></div><strong>Saturday · Valley loop</strong><p>Pack the camera and a picnic. Leave before sunrise for the trailhead.</p></div>
+<div class="pane list"><i></i><span>Reminders</span><b>Pack list</b><p>◉ &nbsp;Water bottle</p><p>◉ &nbsp;Trail map</p><p>○ &nbsp;Sunscreen</p></div>
+<div class="pane music"><i></i><span>Music</span><div class="album"></div><strong>Alpine light</strong><p>ⅠⅠ &nbsp; ━━━╺─────</p></div>
+<div class="pane sketch"><i></i><span>Photos</span><div class="photo"></div></div>
+</div></div>
+<div class="demoChoices" aria-label="Try a layout" role="group">
+<button data-mode="stack" aria-pressed="true">Main + stack</button><button data-mode="columns" aria-pressed="false">Thirds</button><button data-mode="quarters" aria-pressed="false">Quarters</button>
+</div>
+<label for="split">Adjust the divider <input type="range" id="split" min="30" max="75" value="60" step="1"><output for="split" id="amount">60%</output></label>
+<noscript>The preview shows one large window and two stacked windows. Enable JavaScript to try the divider.</noscript>
+</div>
+</header>
+<section id="features">
+<div class="wrap">
+<div class="section-head"><span>01 / Window controls</span><h2>One gesture. Your layout.</h2><p>Start with eight presets. Set the proportions once and use them on every display.</p></div>
+<div class="feature">
+<div><h3>Pick your favorite way to snap.</h3>
+<div class="tabs" role="group" aria-label="Show app screen">
+<button data-shot="shift" aria-pressed="true">Shift overlay</button><button data-shot="edges" aria-pressed="false">Screen edges</button><button data-shot="composer" aria-pressed="false">Composer</button></div>
+<p id="detail" aria-live="polite">Choose quarters, rows, columns, sixths or an asymmetric split. Drag the blue handles to fine-tune each region.</p>
+<a href="https://github.com/danieldominguez8/OpenTile#drag-regions">Read the gesture guide →</a>
+</div><div class="screen"><img src="shift.png" alt="OpenTile Shift editor with draggable blue dividers" id="shot" width="700" height="520" loading="lazy"></div>
+</div>
+<div class="trio">
+<article><span>01</span><h3>Line up windows</h3><p>Bring one window close to the next to align their edges and keep your preferred gap.</p></article>
+<article><span>02</span><h3>Reclaim space</h3><p>Close one of two matching tiles and let the other expand. Undo the resize with <kbd>⌃⌥⇧Z</kbd>.</p></article>
+<article><span>03</span><h3>Remember sizes</h3><p>Restore the last size OpenTile set for an app when it launches. Your explicit rules take priority.</p></article>
+</div><p class="note">Turn on any of these three options in Settings → Smart windows.</p>
+</div></section>
+<section id="install" class="wrap">
+<div class="section-head"><span>02 / Installation</span><h2>Get started on your Mac.</h2></div>
+<div class="install-grid">
+<ol>
+<li><h3>Download and open the DMG.</h3><p>Quit any older copy. Drag OpenTile into Applications and launch it from there.</p></li>
+<li><h3>Allow window control.</h3><p>In System Settings → Privacy &amp; Security, enable OpenTile under Accessibility or Device Control and Data Access.</p></li>
+<li><h3>Choose a layout.</h3><p>Click the blue diagrams in the menu bar dropdown or press <kbd>⌃⌥Space</kbd> for the picker. If macOS tiling also reacts, adjust its drag settings under Desktop &amp; Dock.</p></li>
+</ol>
+<aside><img src="icon.png" width="70" height="70" alt=""><h3>OpenTile 1.8.0</h3><p>Developer ID signed and notarized by Apple. English and Spanish.</p>
+<a class="download" href="https://github.com/danieldominguez8/OpenTile/releases/download/v1.8.0/OpenTile-1.8.0.dmg">Download the DMG ↓</a>
+<a class="checksum" href="https://github.com/danieldominguez8/OpenTile/releases/download/v1.8.0/OpenTile-1.8.0.dmg.sha256">SHA-256 checksum</a>
+<details><summary>Install with Homebrew</summary><p>Review the <a href="https://github.com/danieldominguez8/OpenTile/blob/main/Casks/opentile.rb">cask</a> first. Skip the trust command on older Homebrew versions.</p><pre>brew tap danieldominguez8/opentile https://github.com/danieldominguez8/OpenTile.git
+brew trust --cask danieldominguez8/opentile/opentile
+brew install --cask danieldominguez8/opentile/opentile</pre></details></aside>
+</div></section>
+<section class="community"><div class="wrap"><h2>Built for the Mac community.</h2><p>Window management works offline. No accounts, ads or analytics. Optional updates use GitHub.</p><a href="https://discord.gg/6Vgu3mZYU6">Join #opentile on Discord ↗</a><a href="https://github.com/danieldominguez8/OpenTile/issues">Report a bug ↗</a></div></section>
+</main>
+<footer class="wrap"><strong>OpenTile · MIT license</strong><a href="tour.mp4">15-second tour</a><a href="https://github.com/danieldominguez8/OpenTile/blob/main/Integrations/README.md">Integrations</a><a href="https://github.com/danieldominguez8/OpenTile/blob/main/docs/distribution.md">Privacy</a><a href="https://github.com/danieldominguez8/OpenTile/releases">Releases</a></footer>
+</body></html>
